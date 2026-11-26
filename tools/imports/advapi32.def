@@ -1,0 +1,14 @@
+; Functions ModManager.exe imports from advapi32.dll (32-bit, stdcall names): finding the
+; game in the registry and telling Rings.exe builds apart by their SHA-256.
+LIBRARY advapi32.dll
+EXPORTS
+CryptAcquireContextW@20
+CryptCreateHash@20
+CryptDestroyHash@4
+CryptGetHashParam@20
+CryptHashData@16
+CryptReleaseContext@8
+RegCloseKey@4
+RegEnumKeyExW@32
+RegOpenKeyExW@20
+RegQueryValueExW@24

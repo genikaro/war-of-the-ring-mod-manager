@@ -1,0 +1,10 @@
+; Functions the loader and ModManager.exe import from shell32.dll (32-bit, stdcall names).
+LIBRARY shell32.dll
+EXPORTS
+CommandLineToArgvW@8
+DragAcceptFiles@8
+DragFinish@4
+DragQueryFileW@16
+SHCreateItemFromParsingName@16
+ShellExecuteW@24
+SHGetFolderPathW@20

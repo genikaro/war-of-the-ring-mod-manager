@@ -12,23 +12,49 @@ obtained copy of the original game.
 
 ## Status
 
-Early. There is no mod manager window yet: a command-line loader starts the game with mods,
-and the first mod, **The One Patch**, gives the game any resolution without stretching.
+Early. The mod manager window finds the game, lists the mods with a tick box each and starts
+the game with the ticked ones. The first mod, **The One Patch**, gives the game any resolution
+without stretching and a wider view on wide screens.
 
 | Part | Where it stands |
 | --- | --- |
-| Loader (`loader/`) | Starts `Rings.exe` and loads mod DLLs into it before the game's code runs. |
-| Mod manager window | Not started: pick the game folder, tick mods, launch. |
-| [The One Patch](mods/the-one-patch/README.md) | Native resolution; menus and HUD keep their 4:3 shape, centered. |
+| Mod manager window (`launcher/`) | `ModManager.exe`: finds the game folder, tick mods, change their settings, play. English and Russian. |
+| Loader (`loader/`) | Starts `Rings.exe` and loads mod DLLs into it before the game's code runs; also as `loader.exe` on the command line. |
+| [The One Patch](mods/the-one-patch/README.md) | Native resolution, a wider view on wide screens (Hor+), menus and HUD in their 4:3 shape with hero portraits and messages at the screen edges. |
+
+## Playing
+
+Start `ModManager.exe`. On the first start it looks for the game by itself: the folder the
+game's installer recorded, its shortcuts on the desktop and in the Start menu, and the usual
+install places. If it finds several copies it asks which one; if it finds none, press
+**Find game…** or drop `Rings.exe` or the game's shortcut onto the window. Picking the folder
+above or below the game folder works too.
+
+Tick the mods you want (the choice is kept at once), press **Settings** to change a mod's
+options, and **Play**. The launcher closes when the game has started. It keeps its choices in
+`ModManager.ini` next to it; nothing in the game folder is changed.
 
 ## Layout
 
 | Path | Contents |
 | --- | --- |
-| `loader/` | `loader.exe`: starts the game with mods. |
-| `mods/<mod>/` | One folder per mod: `mod.json` (name, version, DLL, settings file), its settings `.ini`, `src/`, `README.md`. |
+| `launcher/` | `ModManager.exe`: the window players use. |
+| `loader/` | `launch.c`, which starts the game with mods, and `loader.exe`, the same from the command line. |
+| `mods/<mod>/` | One folder per mod: `mod.json`, its settings `.ini`, `src/`, `README.md`. |
 | `tools/` | Import definitions for the Windows DLLs the binaries call, and a tiny C runtime. |
 | `build.ps1`, `run.ps1` | Build everything into `build/`; build and start the game with The One Patch. |
+
+## mod.json
+
+What the mod manager reads from each mod folder:
+
+| Key | Meaning |
+| --- | --- |
+| `name`, `description` | Shown in the list. A string, or `{"en": "…", "ru": "…"}`. |
+| `version` | Shown next to the name. |
+| `game.version` | The `Rings.exe` build the mod was made for; the list warns when the game is a different known build. |
+| `dll`, `settings` | The mod's DLL and its `.ini`, both in the mod's folder. The DLL's log is its name with `.log`. |
+| `options` | What the Settings window shows, written to the `.ini`. Each one is a `toggle` (`section`, `key`, `default`) or a `resolution` (`section`, `width`, `height`; 0 × 0 means the desktop's), with a `label` and a `hint`. |
 
 ## Building
 
@@ -42,6 +68,9 @@ code with `-m32` because the binaries use no C runtime and their import librarie
 ```
 
 ## Running
+
+`build\ModManager.exe` is the window. For development, to build and start the game with The
+One Patch from the command line:
 
 ```powershell
 ./run.ps1 -Game "D:\Games\War of the Ring"

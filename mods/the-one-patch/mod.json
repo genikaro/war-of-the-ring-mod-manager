@@ -1,12 +1,50 @@
 {
   "id": "the-one-patch",
   "name": "The One Patch",
-  "version": "0.1.0",
-  "description": "The main patch: modern resolutions without stretching, and later keys, fixes and quality-of-life changes.",
+  "version": "0.2.0",
+  "description": {
+    "en": "The main patch: modern resolutions without stretching, and later keys, fixes and quality-of-life changes.",
+    "ru": "Главный патч: современные разрешения без растягивания, а позже — клавиши, исправления и удобства."
+  },
   "game": {
     "executable": "Rings.exe",
     "version": "1.01.0011"
   },
   "dll": "TheOnePatch.dll",
-  "settings": "TheOnePatch.ini"
+  "settings": "TheOnePatch.ini",
+  "options": [
+    {
+      "type": "resolution",
+      "section": "Display",
+      "width": "Width",
+      "height": "Height",
+      "label": { "en": "Resolution", "ru": "Разрешение" },
+      "hint": {
+        "en": "Desktop uses your screen's own resolution.",
+        "ru": "«Рабочий стол» — разрешение вашего экрана."
+      }
+    },
+    {
+      "type": "toggle",
+      "section": "Display",
+      "key": "WidenView",
+      "default": 1,
+      "label": { "en": "Wider view on wide screens", "ru": "Шире обзор на широком экране" },
+      "hint": {
+        "en": "A wide screen shows more of the battlefield to the sides (Hor+). When off, it shows the 4:3 width and less height, as the game draws it.",
+        "ru": "На широком экране по бокам видно больше поля боя (Hor+). Если выключить, видна ширина 4:3 и меньше по высоте, как рисует игра."
+      }
+    },
+    {
+      "type": "toggle",
+      "section": "Interface",
+      "key": "Keep4x3",
+      "default": 1,
+      "label": { "en": "Keep menus and HUD in 4:3", "ru": "Меню и интерфейс в пропорциях 4:3" },
+      "hint": {
+        "en": "They stay centered in their original shape. When off, they are stretched to the screen's width, as in the original game.",
+        "ru": "Они остаются по центру в исходных пропорциях. Если выключить, растягиваются на всю ширину экрана, как в оригинале."
+      }
+    }
+  ]
 }

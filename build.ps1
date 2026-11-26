@@ -1,5 +1,5 @@
 <#
-Builds loader.exe and the mods into build/.
+Builds ModManager.exe, loader.exe and the mods into build/.
 
 Needs a gcc that can emit 32-bit code; the default is MSYS2's UCRT64 toolchain
 (pacman -S mingw-w64-ucrt-x86_64-gcc), which does with -m32 even though it is a 64-bit
@@ -40,22 +40,32 @@ $libs = foreach ($def in Get-ChildItem (Join-Path $root 'tools\imports') -Filter
     $lib
 }
 
-function Build-Binary([string]$Name, [string[]]$Sources, [string]$Output, [string[]]$LinkFlags) {
-    $objects = foreach ($src in $Sources) {
+function Build-Binary([string]$Name, [string[]]$Sources, [string]$Output, [string[]]$LinkFlags,
+                      [string[]]$Objects = @()) {
+    $objects = @(foreach ($src in $Sources) {
         $o = Join-Path $obj ("$Name-" + [IO.Path]::GetFileNameWithoutExtension($src) + '.o')
         Invoke-Tool gcc @cflags -c $src -o $o
         $o
-    }
+    }) + $Objects
     New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
     Invoke-Tool ld -m i386pe --enable-stdcall-fixup @LinkFlags -o $Output @objects @libs
     Write-Host "built $Output"
 }
 
 $crt = Join-Path $root 'tools\crt.c'
+$launch = Join-Path $root 'loader\launch.c'
 
 # The loader: a 32-bit console program that starts Rings.exe with the mods loaded.
-Build-Binary 'loader' @((Join-Path $root 'loader\loader.c'), $crt) (Join-Path $build 'loader.exe') `
+Build-Binary 'loader' @((Join-Path $root 'loader\loader.c'), $launch, $crt) (Join-Path $build 'loader.exe') `
     @('--subsystem', 'console', '-e', '_start')
+
+# The mod manager: the window players use to find the game, tick mods and play.
+$launcher = Join-Path $root 'launcher'
+$resources = Join-Path $obj 'launcher-resources.o'
+Invoke-Tool windres -F pe-i386 --include-dir $launcher -i (Join-Path $launcher 'launcher.rc') -o $resources
+$sources = @(Get-ChildItem $launcher -Filter *.c | ForEach-Object FullName) + $launch + $crt
+Build-Binary 'launcher' $sources (Join-Path $build 'ModManager.exe') `
+    @('--subsystem', 'windows', '-e', '_start', '--stack', '0x100000,0x100000') @($resources)
 
 # Each mod folder with a src/ folder builds into build/mods/<mod>/, with its .ini beside it.
 foreach ($mod in Get-ChildItem (Join-Path $root 'mods') -Directory) {

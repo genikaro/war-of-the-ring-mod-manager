@@ -21,7 +21,8 @@ the same layout.
 
 ## Settings
 
-`TheOnePatch.ini`, next to the DLL:
+The mod manager's **Settings** button edits these; they live in `TheOnePatch.ini`, next to the
+DLL:
 
 | Key | Default | Meaning |
 | --- | --- | --- |

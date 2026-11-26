@@ -1,0 +1,7 @@
+; Functions ModManager.exe imports from ole32.dll (32-bit, stdcall names): the folder picker
+; and shortcut resolution.
+LIBRARY ole32.dll
+EXPORTS
+CoCreateInstance@20
+CoInitializeEx@8
+CoTaskMemFree@4

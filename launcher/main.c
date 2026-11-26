@@ -1,0 +1,737 @@
+/*
+ * ModManager.exe: the window, its input, and what each control does.
+ *
+ * On start the launcher reads ModManager.ini (game folder, which mods are ticked, language),
+ * scans mods\ and, in the background, looks for the game (game.c), so the chooser can offer
+ * every copy it found. A hidden --no-detect argument skips that search, for testing.
+ */
+#include "launcher.h"
+#include <objbase.h>
+#include <shellapi.h>
+
+App app;
+
+#define WM_APP_DETECTED (WM_APP + 1)
+#define WM_APP_LAUNCHED (WM_APP + 2)
+
+static HDC back_dc;
+static HBITMAP back_bitmap;
+static DWORD *back_pixels;
+static int back_width, back_height, tracking_mouse;
+static int return_focus_id, return_focus_param;
+
+static WCHAR detected[MAX_INSTALLS][MAX_PATH];
+static int detected_count;
+
+static const WCHAR *launch_dlls[MAX_MODS];
+static int launch_mods[MAX_MODS], launch_count;
+static WotrError launch_error;
+
+/* ---- ModManager.ini ------------------------------------------------------------------------ */
+
+/* Starts the file as UTF-16, so the *ProfileStringW functions keep any path as it is. */
+static void ini_write(const WCHAR *section, const WCHAR *key, const WCHAR *value)
+{
+    if (!path_is_file(app.ini)) {
+        HANDLE file = CreateFileW(app.ini, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
+        if (file != INVALID_HANDLE_VALUE) {
+            static const BYTE bom[2] = {0xFF, 0xFE};
+            DWORD written;
+            WriteFile(file, bom, 2, &written, NULL);
+            CloseHandle(file);
+        }
+    }
+    WritePrivateProfileStringW(section, key, value, app.ini);
+}
+
+/* ---- State changes ------------------------------------------------------------------------- */
+
+static void redraw(void)
+{
+    ui_layout();
+    InvalidateRect(app.window, NULL, FALSE);
+}
+
+static void set_status(int kind, const WCHAR *text)
+{
+    str_copy(app.status, text, 400);
+    app.status_kind = kind;
+    app.status_log[0] = 0;
+}
+
+static void open_overlay(int overlay)
+{
+    if (app.overlay == OVERLAY_NONE) {
+        return_focus_id = app.focus_id;
+        return_focus_param = app.focus_param;
+    }
+    app.overlay = overlay;
+    app.focus_id = ID_NONE;
+    app.press_id = ID_NONE;
+}
+
+static void close_overlay(void)
+{
+    app.overlay = OVERLAY_NONE;
+    app.focus_id = return_focus_id;
+    app.focus_param = return_focus_param;
+    app.press_id = ID_NONE;
+}
+
+static void use_game(const WCHAR *folder)
+{
+    str_copy(app.game, folder, MAX_PATH);
+    app.game_ok = game_check(folder) == GAME_OK;
+    app.game_version[0] = 0;
+    if (app.game_ok)
+        game_identify(folder, app.game_version, 24);
+    ini_write(L"Game", L"Folder", app.game);
+    app.status[0] = 0;
+    app.status_log[0] = 0;
+}
+
+/* The chooser lists the current folder first, then the others in list. */
+static void open_chooser(WCHAR (*list)[MAX_PATH], int count, int hint, int with_current)
+{
+    app.choice_count = 0;
+    if (with_current && app.game_ok)
+        str_copy(app.choices[app.choice_count++], app.game, MAX_PATH);
+    for (int i = 0; i < count && app.choice_count < MAX_INSTALLS; i++)
+        if (!(with_current && app.game_ok && str_same_i(list[i], app.game)))
+            str_copy(app.choices[app.choice_count++], list[i], MAX_PATH);
+    app.chooser_hint = hint;
+    app.chooser_error[0] = 0;
+    open_overlay(OVERLAY_CHOOSER);
+}
+
+/* A folder or file the player picked or dropped. */
+static void picked(const WCHAR *path)
+{
+    WCHAR list[MAX_INSTALLS][MAX_PATH];
+    int reason, count = game_find_from(path, list, MAX_INSTALLS, &reason);
+    if (count == 1) {
+        use_game(list[0]);
+        if (app.overlay == OVERLAY_CHOOSER)
+            close_overlay();
+    } else if (count > 1) {
+        open_chooser(list, count, T_CHOOSE_SEVERAL, 0);
+    } else {
+        const WCHAR *message = T(reason == GAME_NO_DATA ? T_PICKED_NO_DATA : T_PICKED_NO_GAME);
+        if (app.overlay == OVERLAY_CHOOSER)
+            str_copy(app.chooser_error, message, 256);
+        else
+            set_status(STATUS_WARN, message);
+    }
+}
+
+static void browse(void)
+{
+    WCHAR path[MAX_PATH];
+    if (shell_pick_folder(app.window, T(T_PICK_TITLE), app.game_ok ? app.game : NULL, path))
+        picked(path);
+}
+
+static DWORD WINAPI detect_thread(void *unused)
+{
+    (void)unused;
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    detected_count = game_detect(detected, MAX_INSTALLS);
+    PostMessageW(app.window, WM_APP_DETECTED, 0, 0);
+    return 0;
+}
+
+static void detection_done(void)
+{
+    app.detecting = 0;
+    app.found_count = detected_count;
+    for (int i = 0; i < detected_count; i++)
+        str_copy(app.found[i], detected[i], MAX_PATH);
+    if (app.overlay == OVERLAY_CHOOSER && app.chooser_hint == T_CHOOSE_HINT) {
+        open_chooser(app.found, app.found_count, T_CHOOSE_HINT, 1);
+    } else if (!app.game_ok && app.overlay == OVERLAY_NONE) {
+        if (app.found_count == 1)
+            use_game(app.found[0]);
+        else if (app.found_count > 1)
+            open_chooser(app.found, app.found_count, T_CHOOSE_HINT, 0);
+    }
+}
+
+/* ---- Settings ------------------------------------------------------------------------------ */
+
+static void add_mode(int w, int h)
+{
+    for (int i = 0; i < app.mode_count; i++)
+        if (app.mode_w[i] == w && app.mode_h[i] == h)
+            return;
+    if (app.mode_count < MAX_MODES) {
+        app.mode_w[app.mode_count] = w;
+        app.mode_h[app.mode_count] = h;
+        app.mode_count++;
+    }
+}
+
+/* Desktop first, then the primary monitor's modes from the largest. */
+static void list_modes(void)
+{
+    DEVMODEW mode = {0};
+    mode.dmSize = sizeof mode;
+    app.mode_count = 0;
+    app.desktop_w = GetSystemMetrics(SM_CXSCREEN);
+    app.desktop_h = GetSystemMetrics(SM_CYSCREEN);
+    if (EnumDisplaySettingsW(NULL, ENUM_CURRENT_SETTINGS, &mode)) {
+        app.desktop_w = mode.dmPelsWidth;
+        app.desktop_h = mode.dmPelsHeight;
+    }
+    add_mode(0, 0);
+    /* The desktop's own size is already the first entry. */
+    for (DWORD i = 0; EnumDisplaySettingsW(NULL, i, &mode); i++)
+        if (mode.dmPelsWidth >= 800 && mode.dmPelsHeight >= 600 && mode.dmBitsPerPel >= 32 &&
+            !((int)mode.dmPelsWidth == app.desktop_w && (int)mode.dmPelsHeight == app.desktop_h))
+            add_mode(mode.dmPelsWidth, mode.dmPelsHeight);
+    for (int i = 2; i < app.mode_count; i++)
+        for (int j = i; j > 1; j--) {
+            int a = app.mode_w[j - 1] * 10000 + app.mode_h[j - 1], b = app.mode_w[j] * 10000 + app.mode_h[j];
+            if (a >= b)
+                break;
+            int w = app.mode_w[j], h = app.mode_h[j];
+            app.mode_w[j] = app.mode_w[j - 1];
+            app.mode_h[j] = app.mode_h[j - 1];
+            app.mode_w[j - 1] = w;
+            app.mode_h[j - 1] = h;
+        }
+}
+
+static void open_settings(int m)
+{
+    const Mod *mod = &app.mods[m];
+    app.settings_mod = m;
+    list_modes();
+    for (int o = 0; o < mod->option_count; o++) {
+        option_read(mod, &mod->options[o], &app.value_a[o], &app.value_b[o]);
+        if (mod->options[o].type == OPTION_RESOLUTION) {
+            if (!app.value_a[o] || !app.value_b[o])
+                app.value_a[o] = app.value_b[o] = 0;
+            add_mode(app.value_a[o], app.value_b[o]);
+        }
+    }
+    open_overlay(OVERLAY_SETTINGS);
+}
+
+static void cycle(int o, int step)
+{
+    int at = 0;
+    for (int i = 0; i < app.mode_count; i++)
+        if (app.mode_w[i] == app.value_a[o] && app.mode_h[i] == app.value_b[o])
+            at = i;
+    at = (at + step + app.mode_count) % app.mode_count;
+    app.value_a[o] = app.mode_w[at];
+    app.value_b[o] = app.mode_h[at];
+}
+
+static void settings_defaults(void)
+{
+    const Mod *mod = &app.mods[app.settings_mod];
+    for (int o = 0; o < mod->option_count; o++) {
+        app.value_a[o] = mod->options[o].type == OPTION_TOGGLE ? mod->options[o].fallback != 0 : 0;
+        app.value_b[o] = 0;
+    }
+}
+
+static void settings_save(void)
+{
+    const Mod *mod = &app.mods[app.settings_mod];
+    for (int o = 0; o < mod->option_count; o++)
+        option_write(mod, &mod->options[o], app.value_a[o], app.value_b[o]);
+    close_overlay();
+}
+
+/* ---- Play ---------------------------------------------------------------------------------- */
+
+static DWORD WINAPI launch_thread(void *unused)
+{
+    (void)unused;
+    wotr_launch(app.game, launch_dlls, launch_count, NULL, &launch_error);
+    PostMessageW(app.window, WM_APP_LAUNCHED, 0, 0);
+    return 0;
+}
+
+static void play(void)
+{
+    if (!app.game_ok || app.launching)
+        return;
+    if (game_check(app.game) != GAME_OK) {
+        app.game_ok = 0;
+        set_status(STATUS_ERROR, T(T_ERR_NO_GAME));
+        return;
+    }
+    if (game_running()) {
+        set_status(STATUS_WARN, T(T_RUNNING));
+        return;
+    }
+    launch_count = 0;
+    for (int m = 0; m < app.mod_count; m++)
+        if (app.mods[m].enabled && !app.mods[m].dll_missing) {
+            launch_dlls[launch_count] = app.mods[m].dll;
+            launch_mods[launch_count++] = m;
+        }
+    app.status[0] = 0;
+    app.status_log[0] = 0;
+    app.launching = 1;
+    HANDLE thread = CreateThread(NULL, 0, launch_thread, NULL, 0, NULL);
+    if (thread)
+        CloseHandle(thread);
+    else
+        app.launching = 0;
+}
+
+static void launch_done(void)
+{
+    app.launching = 0;
+    if (launch_error.result == WOTR_OK) {
+        DestroyWindow(app.window);
+        return;
+    }
+    WCHAR text[400];
+    const Mod *mod = launch_error.mod >= 0 ? &app.mods[launch_mods[launch_error.mod]] : NULL;
+    switch (launch_error.result) {
+    case WOTR_NO_GAME:
+        str_copy(text, T(T_ERR_NO_GAME), 400);
+        break;
+    case WOTR_START_FAILED:
+        wsprintfW(text, T(T_ERR_START), launch_error.code);
+        break;
+    case WOTR_MOD_FAILED:
+    case WOTR_MOD_MISSING:
+        if (mod) {
+            wsprintfW(text, T(T_ERR_MOD), LOCAL(mod->name));
+            break;
+        }
+        /* fall through */
+    default:
+        wsprintfW(text, T(T_ERR_PREPARE), launch_error.code);
+        break;
+    }
+    set_status(STATUS_ERROR, text);
+    if (mod && launch_error.result == WOTR_MOD_FAILED && path_is_file(mod->log))
+        str_copy(app.status_log, mod->log, MAX_PATH);
+}
+
+/* ---- What the controls do ------------------------------------------------------------------ */
+
+static const Item *find_item(int id, int param)
+{
+    for (int i = 0; i < app.item_count; i++)
+        if (app.items[i].id == id && app.items[i].param == param)
+            return &app.items[i];
+    return NULL;
+}
+
+static void activate(int id, int param)
+{
+    const Item *it = find_item(id, param);
+    if (!it || (it->flags & ITEM_DISABLED))
+        return;
+    if (app.launching && id != ID_MINIMIZE && id != ID_CLOSE)
+        return;
+    switch (id) {
+    case ID_LANG:
+        lang = param;
+        ini_write(L"Interface", L"Language", lang ? L"ru" : L"en");
+        SetWindowTextW(app.window, T(T_WINDOW_TITLE));
+        break;
+    case ID_MINIMIZE:
+        ShowWindow(app.window, SW_MINIMIZE);
+        return;
+    case ID_CLOSE:
+        PostMessageW(app.window, WM_CLOSE, 0, 0);
+        return;
+    case ID_CHANGE:
+        if (!app.game_ok && !app.detecting && !app.found_count)
+            browse();
+        else
+            open_chooser(app.found, app.found_count, T_CHOOSE_HINT, 1);
+        break;
+    case ID_MOD:
+        app.mods[param].enabled = !app.mods[param].enabled;
+        ini_write(L"Mods", app.mods[param].id, app.mods[param].enabled ? L"1" : L"0");
+        break;
+    case ID_MOD_SETTINGS:
+        open_settings(param);
+        break;
+    case ID_OPEN_MODS:
+        CreateDirectoryW(app.mods_dir, NULL);
+        shell_open(app.mods_dir);
+        break;
+    case ID_OPEN_LOG:
+        shell_open(app.status_log);
+        break;
+    case ID_PLAY:
+        play();
+        break;
+    case ID_INSTALL:
+        use_game(app.choices[param]);
+        close_overlay();
+        break;
+    case ID_BROWSE:
+        browse();
+        break;
+    case ID_CANCEL:
+    case ID_BACKDROP:
+        close_overlay();
+        break;
+    case ID_TOGGLE:
+        app.value_a[param] = !app.value_a[param];
+        break;
+    case ID_PREV:
+        cycle(param, -1);
+        break;
+    case ID_NEXT:
+    case ID_CYCLE:
+        cycle(param, 1);
+        break;
+    case ID_DEFAULTS:
+        settings_defaults();
+        break;
+    case ID_SAVE:
+        settings_save();
+        break;
+    }
+    redraw();
+}
+
+/* ---- Mouse and keyboard -------------------------------------------------------------------- */
+
+static const Item *hit(int x, int y)
+{
+    POINT p = {x, y};
+    for (int i = app.item_count - 1; i >= 0; i--) {
+        const RECT *r = &app.items[i].rect;
+        if (p.x >= r->left && p.x < r->right && p.y >= r->top && p.y < r->bottom)
+            return &app.items[i];
+    }
+    return NULL;
+}
+
+static int clickable(const Item *it)
+{
+    return it && it->id != ID_PANEL && it->id != ID_BACKDROP && !(it->flags & ITEM_DISABLED);
+}
+
+static void set_hover(const Item *it)
+{
+    int id = it ? it->id : ID_NONE, param = it ? it->param : 0;
+    if (id != app.hover_id || param != app.hover_param) {
+        app.hover_id = id;
+        app.hover_param = param;
+        InvalidateRect(app.window, NULL, FALSE);
+    }
+}
+
+static void move_focus(int step)
+{
+    int order[MAX_ITEMS], count = 0, at = -1;
+    for (int i = 0; i < app.item_count; i++)
+        if ((app.items[i].flags & ITEM_FOCUSABLE) && !(app.items[i].flags & ITEM_DISABLED)) {
+            if (app.items[i].id == app.focus_id && app.items[i].param == app.focus_param)
+                at = count;
+            order[count++] = i;
+        }
+    if (!count)
+        return;
+    at = at < 0 ? (step > 0 ? 0 : count - 1) : (at + step + count) % count;
+    const Item *it = &app.items[order[at]];
+    app.focus_id = it->id;
+    app.focus_param = it->param;
+    app.show_focus = 1;
+    if (it->id == ID_MOD || it->id == ID_MOD_SETTINGS)
+        ui_show_mod(it->param);
+    redraw();
+}
+
+static void key_down(WPARAM key)
+{
+    int shift = GetKeyState(VK_SHIFT) < 0;
+    switch (key) {
+    case VK_TAB:
+        move_focus(shift ? -1 : 1);
+        break;
+    case VK_UP:
+        move_focus(-1);
+        break;
+    case VK_DOWN:
+        move_focus(1);
+        break;
+    case VK_LEFT:
+    case VK_RIGHT:
+        if (app.focus_id == ID_CYCLE) {
+            cycle(app.focus_param, key == VK_LEFT ? -1 : 1);
+            app.show_focus = 1;
+            redraw();
+        } else {
+            move_focus(key == VK_LEFT ? -1 : 1);
+        }
+        break;
+    case VK_SPACE:
+    case VK_RETURN:
+        if (app.focus_id != ID_NONE && find_item(app.focus_id, app.focus_param))
+            activate(app.focus_id, app.focus_param);
+        else if (key == VK_RETURN && app.overlay == OVERLAY_NONE)
+            activate(ID_PLAY, 0);
+        else if (key == VK_RETURN && app.overlay == OVERLAY_SETTINGS)
+            activate(ID_SAVE, 0);
+        break;
+    case VK_ESCAPE:
+        if (app.overlay != OVERLAY_NONE) {
+            close_overlay();
+            redraw();
+        }
+        break;
+    }
+}
+
+/* ---- The window ---------------------------------------------------------------------------- */
+
+static int window_dpi(HWND window)
+{
+    typedef UINT(WINAPI * GetDpiForWindowFn)(HWND);
+    static GetDpiForWindowFn get_dpi;
+    static int looked;
+    if (!looked) {
+        looked = 1;
+        get_dpi = (GetDpiForWindowFn)(void *)GetProcAddress(GetModuleHandleA("user32.dll"), "GetDpiForWindow");
+    }
+    UINT dpi = get_dpi ? get_dpi(window) : 0;
+    return dpi ? (int)dpi : 96;
+}
+
+static void back_buffer(int width, int height)
+{
+    if (back_dc && width == back_width && height == back_height)
+        return;
+    if (back_dc) {
+        DeleteDC(back_dc);
+        DeleteObject(back_bitmap);
+    }
+    BITMAPINFO info = {0};
+    info.bmiHeader.biSize = sizeof info.bmiHeader;
+    info.bmiHeader.biWidth = width;
+    info.bmiHeader.biHeight = -height;
+    info.bmiHeader.biPlanes = 1;
+    info.bmiHeader.biBitCount = 32;
+    info.bmiHeader.biCompression = BI_RGB;
+    back_dc = CreateCompatibleDC(NULL);
+    back_bitmap = CreateDIBSection(NULL, &info, DIB_RGB_COLORS, (void **)&back_pixels, NULL, 0);
+    SelectObject(back_dc, back_bitmap);
+    back_width = width;
+    back_height = height;
+}
+
+static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LPARAM lparam)
+{
+    switch (message) {
+    case WM_PAINT: {
+        PAINTSTRUCT ps;
+        HDC dc = BeginPaint(window, &ps);
+        RECT client;
+        GetClientRect(window, &client);
+        back_buffer(client.right, client.bottom);
+        ui_paint(back_dc, back_pixels, client.right, client.bottom);
+        BitBlt(dc, 0, 0, client.right, client.bottom, back_dc, 0, 0, SRCCOPY);
+        EndPaint(window, &ps);
+        return 0;
+    }
+    case WM_ERASEBKGND:
+        return 1;
+    case WM_NCHITTEST: {
+        LRESULT where = DefWindowProcW(window, message, wparam, lparam);
+        POINT p = {(short)LOWORD(lparam), (short)HIWORD(lparam)};
+        ScreenToClient(window, &p);
+        const Item *it = hit(p.x, p.y);
+        if (where == HTCLIENT && p.y < ui_header_height() && (!it || it->id == ID_BACKDROP))
+            return HTCAPTION;
+        return where;
+    }
+    case WM_NCMOUSEMOVE:
+        set_hover(NULL);
+        break;
+    case WM_MOUSEMOVE: {
+        if (!tracking_mouse) {
+            TRACKMOUSEEVENT track = {sizeof track, TME_LEAVE, window, 0};
+            tracking_mouse = TrackMouseEvent(&track);
+        }
+        set_hover(hit((short)LOWORD(lparam), (short)HIWORD(lparam)));
+        return 0;
+    }
+    case WM_MOUSELEAVE:
+        tracking_mouse = 0;
+        set_hover(NULL);
+        return 0;
+    case WM_SETCURSOR:
+        if (LOWORD(lparam) == HTCLIENT) {
+            POINT p;
+            GetCursorPos(&p);
+            ScreenToClient(window, &p);
+            SetCursor(LoadCursorW(NULL, clickable(hit(p.x, p.y)) ? IDC_HAND : IDC_ARROW));
+            return TRUE;
+        }
+        break;
+    case WM_LBUTTONDOWN: {
+        const Item *it = hit((short)LOWORD(lparam), (short)HIWORD(lparam));
+        if (it && it->id != ID_PANEL && !(it->flags & ITEM_DISABLED)) {
+            app.press_id = it->id;
+            app.press_param = it->param;
+            if (it->flags & ITEM_FOCUSABLE) {
+                app.focus_id = it->id;
+                app.focus_param = it->param;
+            } else if (it->id == ID_PREV || it->id == ID_NEXT) {
+                app.focus_id = ID_CYCLE;    /* so the arrow keys go on from there */
+                app.focus_param = it->param;
+            }
+            app.show_focus = 0;
+            SetCapture(window);
+            InvalidateRect(window, NULL, FALSE);
+        }
+        return 0;
+    }
+    case WM_LBUTTONUP: {
+        int id = app.press_id, param = app.press_param;
+        if (id == ID_NONE)
+            return 0;
+        app.press_id = ID_NONE;
+        ReleaseCapture();
+        const Item *it = hit((short)LOWORD(lparam), (short)HIWORD(lparam));
+        if (it && it->id == id && it->param == param)
+            activate(id, param);
+        else
+            InvalidateRect(window, NULL, FALSE);
+        return 0;
+    }
+    case WM_CAPTURECHANGED:
+        if (app.press_id != ID_NONE) {
+            app.press_id = ID_NONE;
+            InvalidateRect(window, NULL, FALSE);
+        }
+        return 0;
+    case WM_MOUSEWHEEL:
+        if (app.overlay == OVERLAY_NONE && app.scroll_max > 0) {
+            app.scroll -= (short)HIWORD(wparam) * 40 / WHEEL_DELTA;
+            redraw();
+        }
+        return 0;
+    case WM_KEYDOWN:
+        key_down(wparam);
+        return 0;
+    case WM_DROPFILES: {
+        WCHAR path[MAX_PATH];
+        HDROP drop = (HDROP)wparam;
+        UINT got = DragQueryFileW(drop, 0, path, MAX_PATH);
+        DragFinish(drop);
+        if (got && !app.launching) {
+            if (app.overlay == OVERLAY_SETTINGS)
+                close_overlay();
+            picked(path);
+            redraw();
+        }
+        return 0;
+    }
+    case WM_APP_DETECTED:
+        detection_done();
+        redraw();
+        return 0;
+    case WM_APP_LAUNCHED:
+        launch_done();
+        if (IsWindow(window))
+            redraw();
+        return 0;
+    case WM_DPICHANGED: {
+        const RECT *suggested = (const RECT *)lparam;
+        int width, height;
+        app.dpi = HIWORD(wparam);
+        ui_fonts();
+        ui_window_size(&width, &height);
+        SetWindowPos(window, NULL, suggested->left, suggested->top, width, height, SWP_NOZORDER | SWP_NOACTIVATE);
+        redraw();
+        return 0;
+    }
+    case WM_DESTROY:
+        PostQuitMessage(0);
+        return 0;
+    }
+    return DefWindowProcW(window, message, wparam, lparam);
+}
+
+/* ---- Start --------------------------------------------------------------------------------- */
+
+static void load_state(void)
+{
+    WCHAR value[MAX_PATH];
+    GetModuleFileNameW(NULL, app.exe_dir, MAX_PATH);
+    path_parent(app.exe_dir);
+    path_join(app.ini, app.exe_dir, L"ModManager.ini");
+    path_join(app.mods_dir, app.exe_dir, L"mods");
+
+    GetPrivateProfileStringW(L"Interface", L"Language", L"", value, 8, app.ini);
+    lang = str_same_i(value, L"ru") ? 1 : str_same_i(value, L"en") ? 0 : text_system_lang();
+
+    app.mod_count = mods_scan(app.mods_dir, app.mods, MAX_MODS);
+    for (int m = 0; m < app.mod_count; m++)
+        app.mods[m].enabled = GetPrivateProfileIntW(L"Mods", app.mods[m].id, 1, app.ini) != 0;
+
+    GetPrivateProfileStringW(L"Game", L"Folder", L"", value, MAX_PATH, app.ini);
+    if (value[0] && game_check(value) == GAME_OK) {
+        str_copy(app.game, value, MAX_PATH);
+        app.game_ok = 1;
+        game_identify(app.game, app.game_version, 24);
+    }
+}
+
+void __cdecl start(void)
+{
+    HINSTANCE instance = GetModuleHandleA(NULL);
+    CoInitializeEx(NULL, COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE);
+    load_state();
+
+    WNDCLASSEXW wc = {0};
+    wc.cbSize = sizeof wc;
+    wc.style = CS_DROPSHADOW;
+    wc.lpfnWndProc = window_proc;
+    wc.hInstance = instance;
+    wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
+    wc.lpszClassName = L"WarOfTheRingModManager";
+    RegisterClassExW(&wc);
+
+    app.window = CreateWindowExW(WS_EX_APPWINDOW | WS_EX_ACCEPTFILES, wc.lpszClassName, T(T_WINDOW_TITLE),
+                                 WS_POPUP | WS_SYSMENU | WS_MINIMIZEBOX, 0, 0, 100, 100, NULL, NULL, instance, NULL);
+    if (!app.window)
+        ExitProcess(1);
+    app.dpi = window_dpi(app.window);
+    ui_fonts();
+
+    RECT area;
+    int width, height;
+    SystemParametersInfoW(SPI_GETWORKAREA, 0, &area, 0);
+    ui_window_size(&width, &height);
+    SetWindowPos(app.window, NULL, area.left + (area.right - area.left - width) / 2,
+                 area.top + (area.bottom - area.top - height) / 2, width, height, SWP_NOZORDER);
+    DragAcceptFiles(app.window, TRUE);
+
+    if (!str_contains_i(GetCommandLineW(), L"--no-detect")) {
+        app.detecting = 1;
+        HANDLE thread = CreateThread(NULL, 0, detect_thread, NULL, 0, NULL);
+        if (thread)
+            CloseHandle(thread);
+        else
+            app.detecting = 0;
+    }
+
+    ui_layout();
+    ShowWindow(app.window, SW_SHOW);
+    UpdateWindow(app.window);
+
+    MSG msg;
+    while (GetMessageW(&msg, NULL, 0, 0) > 0) {
+        TranslateMessage(&msg);
+        DispatchMessageW(&msg);
+    }
+    ExitProcess(0);
+}
