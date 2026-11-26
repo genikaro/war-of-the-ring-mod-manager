@@ -1,0 +1,31 @@
+/*
+ * The One Patch - shared declarations.
+ *
+ * The DLL is loaded into Rings.exe by the loader before the game starts. It patches the
+ * game in memory only; the files in the game's folder are never changed. Every patch site
+ * is checked against the bytes the original 1.01.0011 code has there, and a site that
+ * does not match is left alone and reported in TheOnePatch.log.
+ */
+#pragma once
+#define WIN32_LEAN_AND_MEAN
+#include <windows.h>
+
+typedef struct {
+    int width;              /* [Display] Width, Height: render resolution, 0 = the desktop's */
+    int height;
+    int interface_4x3;      /* [Interface] Keep4x3: draw menus and the HUD in a centered 4:3 area */
+} OpConfig;
+
+extern OpConfig op_config;
+
+void op_log(const char *format, ...);
+
+/* Overwrites len bytes at addr after checking that expect (len bytes) is what is there now. */
+int op_patch_bytes(DWORD addr, const void *expect, const void *bytes, int len, const char *what);
+/* Retargets the 5-byte call at site, which must currently call expected_target. */
+int op_patch_call(DWORD site, DWORD expected_target, const void *new_target, const char *what);
+/* Puts a 5-byte jump to target at addr, after checking expect (expect_len >= 5 bytes). */
+int op_patch_jump(DWORD addr, const void *expect, int expect_len, const void *target, const char *what);
+
+void op_resolution_install(void);
+void op_interface_install(void);

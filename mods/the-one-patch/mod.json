@@ -1,0 +1,12 @@
+{
+  "id": "the-one-patch",
+  "name": "The One Patch",
+  "version": "0.1.0",
+  "description": "The main patch: modern resolutions without stretching, and later keys, fixes and quality-of-life changes.",
+  "game": {
+    "executable": "Rings.exe",
+    "version": "1.01.0011"
+  },
+  "dll": "TheOnePatch.dll",
+  "settings": "TheOnePatch.ini"
+}

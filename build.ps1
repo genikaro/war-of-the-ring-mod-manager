@@ -1,0 +1,72 @@
+<#
+Builds loader.exe and the mods into build/.
+
+Needs a gcc that can emit 32-bit code; the default is MSYS2's UCRT64 toolchain
+(pacman -S mingw-w64-ucrt-x86_64-gcc), which does with -m32 even though it is a 64-bit
+compiler: the programs here use no C runtime, and their import libraries are generated from
+tools/imports/*.def. Pass -Toolchain or set MSYS2_BIN to use another bin folder.
+
+    ./build.ps1
+    ./build.ps1 -Toolchain D:\msys64\ucrt64\bin
+#>
+param(
+    [string]$Toolchain = $(if ($env:MSYS2_BIN) { $env:MSYS2_BIN } else { 'C:\msys64\ucrt64\bin' })
+)
+$ErrorActionPreference = 'Stop'
+
+if (-not (Test-Path (Join-Path $Toolchain 'gcc.exe'))) {
+    throw "gcc.exe was not found in $Toolchain. Install MSYS2 with the UCRT64 gcc, or pass -Toolchain."
+}
+$env:PATH = "$Toolchain;$env:PATH"
+
+$root = $PSScriptRoot
+$build = Join-Path $root 'build'
+$obj = Join-Path $build 'obj'
+New-Item -ItemType Directory -Force $obj | Out-Null
+
+function Invoke-Tool {
+    & $args[0] $args[1..($args.Count - 1)]
+    if ($LASTEXITCODE -ne 0) { throw "$($args[0]) failed" }
+}
+
+$cflags = @('-m32', '-O2', '-std=gnu11', '-Wall', '-Wextra', '-Wno-unused-parameter',
+    '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-fno-asynchronous-unwind-tables',
+    '-mno-stack-arg-probe', '-march=i686')
+
+# Import libraries for the 32-bit Windows DLLs we call.
+$libs = foreach ($def in Get-ChildItem (Join-Path $root 'tools\imports') -Filter *.def) {
+    $lib = Join-Path $obj "lib$($def.BaseName).a"
+    Invoke-Tool dlltool -k -m i386 --as-flags=--32 --input-def $def.FullName --output-lib $lib
+    $lib
+}
+
+function Build-Binary([string]$Name, [string[]]$Sources, [string]$Output, [string[]]$LinkFlags) {
+    $objects = foreach ($src in $Sources) {
+        $o = Join-Path $obj ("$Name-" + [IO.Path]::GetFileNameWithoutExtension($src) + '.o')
+        Invoke-Tool gcc @cflags -c $src -o $o
+        $o
+    }
+    New-Item -ItemType Directory -Force (Split-Path $Output) | Out-Null
+    Invoke-Tool ld -m i386pe --enable-stdcall-fixup @LinkFlags -o $Output @objects @libs
+    Write-Host "built $Output"
+}
+
+$crt = Join-Path $root 'tools\crt.c'
+
+# The loader: a 32-bit console program that starts Rings.exe with the mods loaded.
+Build-Binary 'loader' @((Join-Path $root 'loader\loader.c'), $crt) (Join-Path $build 'loader.exe') `
+    @('--subsystem', 'console', '-e', '_start')
+
+# Each mod folder with a src/ folder builds into build/mods/<mod>/, with its .ini beside it.
+foreach ($mod in Get-ChildItem (Join-Path $root 'mods') -Directory) {
+    $src = Join-Path $mod.FullName 'src'
+    if (-not (Test-Path $src)) { continue }
+    $manifest = Get-Content (Join-Path $mod.FullName 'mod.json') -Raw | ConvertFrom-Json
+    $dest = Join-Path $build "mods\$($mod.Name)"
+    $sources = @(Get-ChildItem $src -Filter *.c | ForEach-Object FullName) + $crt
+    Build-Binary $mod.Name $sources (Join-Path $dest $manifest.dll) `
+        @('--shared', '-e', '_DllMain@12', '--image-base', '0x6A000000')
+    foreach ($extra in Get-ChildItem $mod.FullName -File | Where-Object { $_.Extension -in '.ini', '.json' }) {
+        Copy-Item $extra.FullName $dest -Force
+    }
+}

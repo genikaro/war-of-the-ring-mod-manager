@@ -1,0 +1,9 @@
+; Functions the loader and the mods import from user32.dll (32-bit, stdcall names;
+; wsprintfA is cdecl and has no suffix).
+LIBRARY user32.dll
+EXPORTS
+EnumDisplaySettingsA@12
+MessageBoxA@16
+SetProcessDPIAware@0
+wsprintfA
+wvsprintfA@12

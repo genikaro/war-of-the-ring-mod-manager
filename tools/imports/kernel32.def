@@ -1,0 +1,38 @@
+; Functions the loader and the mods import from kernel32.dll (32-bit, stdcall names).
+; build.ps1 turns this into an import library with dlltool.
+LIBRARY kernel32.dll
+EXPORTS
+CloseHandle@4
+CreateFileA@28
+CreateProcessA@40
+CreateRemoteThread@28
+DisableThreadLibraryCalls@4
+ExitProcess@4
+FlushInstructionCache@12
+GetCommandLineA@0
+GetCurrentProcess@0
+GetExitCodeThread@8
+GetFullPathNameA@16
+GetLastError@0
+GetModuleFileNameA@12
+GetModuleHandleA@4
+GetPrivateProfileIntA@16
+GetProcAddress@8
+GetStdHandle@4
+GetThreadContext@8
+GetFileAttributesA@4
+ReadProcessMemory@20
+ResumeThread@4
+Sleep@4
+SuspendThread@4
+TerminateProcess@8
+VirtualAllocEx@20
+VirtualProtect@16
+VirtualProtectEx@20
+WaitForSingleObject@8
+WriteFile@20
+WriteProcessMemory@20
+lstrcatA@8
+lstrcmpA@8
+lstrcpyA@8
+lstrlenA@4

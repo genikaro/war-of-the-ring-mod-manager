@@ -1,0 +1,7 @@
+# Build output
+/build/
+*.o
+*.a
+
+# Logs written next to mod DLLs while testing
+*.log
