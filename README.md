@@ -13,13 +13,13 @@ obtained copy of the original game.
 ## Status
 
 Early. There is no mod manager window yet: a command-line loader starts the game with mods,
-and the first mod, **The One Patch**, gives the game any resolution without stretching.
+and the first mod, **The One Patch**, gives the game any resolution without stretching and a wider view on wide screens.
 
 | Part | Where it stands |
 | --- | --- |
 | Loader (`loader/`) | Starts `Rings.exe` and loads mod DLLs into it before the game's code runs. |
 | Mod manager window | Not started: pick the game folder, tick mods, launch. |
-| [The One Patch](mods/the-one-patch/README.md) | Native resolution; menus and HUD keep their 4:3 shape, centered. |
+| [The One Patch](mods/the-one-patch/README.md) | Native resolution, a wider view on wide screens (Hor+), menus and HUD in their 4:3 shape with hero portraits and messages at the screen edges. |
 
 ## Layout
 

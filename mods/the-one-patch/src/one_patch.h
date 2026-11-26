@@ -13,7 +13,9 @@
 typedef struct {
     int width;              /* [Display] Width, Height: render resolution, 0 = the desktop's */
     int height;
+    int widen_view;         /* [Display] WidenView: Hor+, a wide screen shows more to the sides */
     int interface_4x3;      /* [Interface] Keep4x3: draw menus and the HUD in a centered 4:3 area */
+    int log_screens;        /* [Debug] LogScreens: log each screen as it opens (Screens table index) */
 } OpConfig;
 
 extern OpConfig op_config;
@@ -27,5 +29,9 @@ int op_patch_call(DWORD site, DWORD expected_target, const void *new_target, con
 /* Puts a 5-byte jump to target at addr, after checking expect (expect_len >= 5 bytes). */
 int op_patch_jump(DWORD addr, const void *expect, int expect_len, const void *target, const char *what);
 
+/* The screen size as the game knows it. */
+void op_screen_size(int *width, int *height);
+
 void op_resolution_install(void);
+void op_view_install(void);
 void op_interface_install(void);
