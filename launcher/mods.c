@@ -7,6 +7,7 @@
  *   options                       what the Settings window shows, each one of:
  *     {"type": "toggle", "section", "key", "default", "label", "hint"}
  *     {"type": "resolution", "section", "width", "height", "label", "hint"}   0 x 0 = desktop
+ *     {"type": "hotkeys", "keys", "label", "hint"}   keys: the mod's hotkeys.json (hotkeys.c)
  *
  * A mod's log is its DLL's name with .log, next to the DLL.
  */
@@ -37,9 +38,13 @@ static void read_options(Mod *mod, const Json *list)
         ModOption *o = &mod->options[mod->option_count];
         WCHAR type[24] = L"";
         json_wstr(json_get(item, "type"), type, 24);
-        if (!json_wstr(json_get(item, "section"), o->section, 48))
+        if (str_same_i(type, L"hotkeys")) {
+            o->type = OPTION_HOTKEYS;
+            if (!json_wstr(json_get(item, "keys"), o->file, 64))
+                str_copy(o->file, L"hotkeys.json", 64);
+        } else if (!json_wstr(json_get(item, "section"), o->section, 48)) {
             continue;
-        if (str_same_i(type, L"toggle")) {
+        } else if (str_same_i(type, L"toggle")) {
             o->type = OPTION_TOGGLE;
             if (!json_wstr(json_get(item, "key"), o->key, 48))
                 continue;
@@ -55,7 +60,7 @@ static void read_options(Mod *mod, const Json *list)
         local_text(json_get(item, "label"), o->label[0], o->label[1], 96);
         local_text(json_get(item, "hint"), o->hint[0], o->hint[1], 240);
         if (!o->label[0][0])
-            str_copy(o->label[0], o->key, 96);
+            str_copy(o->label[0], o->type == OPTION_HOTKEYS ? o->file : o->key, 96);
         mod->option_count++;
     }
 }
@@ -119,7 +124,9 @@ int mods_scan(const WCHAR *mods_dir, Mod *mods, int max)
 
 void option_read(const Mod *mod, const ModOption *option, int *a, int *b)
 {
-    if (option->type == OPTION_TOGGLE) {
+    if (option->type == OPTION_HOTKEYS) {
+        *a = *b = 0;            /* the key editor keeps its own file */
+    } else if (option->type == OPTION_TOGGLE) {
         *a = GetPrivateProfileIntW(option->section, option->key, option->fallback, mod->ini) ? 1 : 0;
         *b = 0;
     } else {
@@ -137,6 +144,8 @@ static void write_int(const WCHAR *section, const WCHAR *key, int value, const W
 
 void option_write(const Mod *mod, const ModOption *option, int a, int b)
 {
+    if (option->type == OPTION_HOTKEYS)
+        return;
     write_int(option->section, option->key, a, mod->ini);
     if (option->type == OPTION_RESOLUTION)
         write_int(option->section, option->key2, b, mod->ini);

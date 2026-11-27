@@ -20,7 +20,7 @@ without stretching and a wider view on wide screens.
 | --- | --- |
 | Mod manager window (`launcher/`) | `ModManager.exe`: finds the game folder, tick mods, change their settings, play. English and Russian. |
 | Loader (`loader/`) | Starts `Rings.exe` and loads mod DLLs into it before the game's code runs; also as `loader.exe` on the command line. |
-| [The One Patch](mods/the-one-patch/README.md) | Native resolution, a wider view on wide screens (Hor+), menus and HUD in their 4:3 shape with hero portraits and messages at the screen edges. |
+| [The One Patch](mods/the-one-patch/README.md) | Native resolution, a wider view on wide screens (Hor+), menus and HUD in their 4:3 shape with hero portraits and messages at the screen edges; every key changeable in the mod manager, for every profile. |
 
 ## Playing
 
@@ -41,7 +41,7 @@ options, and **Play**. The launcher closes when the game has started. It keeps i
 | `launcher/` | `ModManager.exe`: the window players use. |
 | `loader/` | `launch.c`, which starts the game with mods, and `loader.exe`, the same from the command line. |
 | `mods/<mod>/` | One folder per mod: `mod.json`, its settings `.ini`, `src/`, `README.md`. |
-| `tools/` | Import definitions for the Windows DLLs the binaries call, and a tiny C runtime. |
+| `tools/` | Import definitions for the Windows DLLs the binaries call, a tiny C runtime, DirectInput key names (`dik.h`) and `hotkey-names.ps1`. |
 | `build.ps1`, `run.ps1` | Build everything into `build/`; build and start the game with The One Patch. |
 
 ## mod.json
@@ -54,7 +54,7 @@ What the mod manager reads from each mod folder:
 | `version` | Shown next to the name. |
 | `game.version` | The `Rings.exe` build the mod was made for; the list warns when the game is a different known build. |
 | `dll`, `settings` | The mod's DLL and its `.ini`, both in the mod's folder. The DLL's log is its name with `.log`. |
-| `options` | What the Settings window shows, written to the `.ini`. Each one is a `toggle` (`section`, `key`, `default`) or a `resolution` (`section`, `width`, `height`; 0 × 0 means the desktop's), with a `label` and a `hint`. |
+| `options` | What the Settings window shows, written to the `.ini`. Each one is a `toggle` (`section`, `key`, `default`), a `resolution` (`section`, `width`, `height`; 0 × 0 means the desktop's) or `hotkeys` (`keys`: the mod's `hotkeys.json`, which opens the key editor; see `launcher/hotkeys.c`), with a `label` and a `hint`. |
 
 ## Building
 

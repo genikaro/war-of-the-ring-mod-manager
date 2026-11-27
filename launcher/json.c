@@ -5,7 +5,7 @@
  */
 #include "launcher.h"
 
-static char arena[1 << 17];
+static char arena[1 << 19];
 static int arena_used;
 
 typedef struct {

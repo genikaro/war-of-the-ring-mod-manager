@@ -19,7 +19,7 @@
 #define MAX_OPTIONS 8
 #define MAX_INSTALLS 8
 #define MAX_MODES 40
-#define MAX_ITEMS 96
+#define MAX_ITEMS 192
 
 /* ---- Strings (text.c) ------------------------------------------------------------------- */
 
@@ -33,6 +33,10 @@ enum {
     T_DROP_TIP, T_PICK_TITLE, T_PICKED_NO_GAME, T_PICKED_NO_DATA,
     T_SETTINGS_OF, T_SAVE, T_DEFAULTS, T_DESKTOP_RES, T_RES_VALUE,
     T_NEED_GAME, T_RUNNING, T_ERR_NO_GAME, T_ERR_START, T_ERR_PREPARE, T_ERR_MOD,
+    T_CHANGE_KEYS, T_HK_TITLE, T_HK_HELP, T_HK_SEARCH, T_HK_SHEET, T_HK_NONE, T_HK_PRESS,
+    T_HK_TAKEN, T_HK_SWAP, T_HK_TAKE, T_HK_KEEP, T_HK_CLASH, T_HK_FROM_PROFILE, T_HK_FROM_GAME,
+    T_HK_NO_DATA, T_HK_NO_MATCH, T_HK_APPLY, T_HK_PRESET_DONE, T_HK_RESET_KEY, T_HK_CLEAR_KEY,
+    T_HK_SHEET_TITLE, T_HK_SHEET_NOTE, T_HK_SAVE_FAILED,
     T_COUNT
 };
 
@@ -75,11 +79,12 @@ int json_wstr(const Json *value, WCHAR *out, int cap);
 
 /* ---- Mods (mods.c) ---------------------------------------------------------------------- */
 
-typedef enum { OPTION_TOGGLE, OPTION_RESOLUTION } OptionType;
+typedef enum { OPTION_TOGGLE, OPTION_RESOLUTION, OPTION_HOTKEYS } OptionType;
 
 typedef struct {
     OptionType type;
     WCHAR section[48], key[48], key2[48];       /* key2: the height key of a resolution */
+    WCHAR file[64];                             /* hotkeys: the mod's hotkeys.json */
     int fallback;                               /* a toggle's default */
     WCHAR label[LANGS][96], hint[LANGS][240];
 } ModOption;
@@ -94,6 +99,40 @@ typedef struct {
 int mods_scan(const WCHAR *mods_dir, Mod *mods, int max);
 void option_read(const Mod *mod, const ModOption *option, int *a, int *b);
 void option_write(const Mod *mod, const ModOption *option, int a, int b);
+
+/* ---- Hotkeys: the key editor's data (hotkeys.c) ---------------------------------------- */
+
+#define MAX_HOTKEYS 240
+#define MAX_HK_GROUPS 40
+#define MAX_HK_PRESETS 4
+#define MAX_HK_PRESET_KEYS 48
+#define MAX_HK_ROWS 288
+
+typedef struct {
+    int id, group;                  /* the game's slot id; index into the groups */
+    int def_code, code;             /* DirectInput scan codes, 0 = no key */
+    unsigned def_mods, mods;        /* the game's modifier mask */
+    char name[40], letter, friends[48];
+    WCHAR label[LANGS][64], hint[LANGS][260];
+} Hotkey;
+
+typedef struct {
+    WCHAR name[LANGS][64];
+    int count;
+    short key[MAX_HK_PRESET_KEYS];  /* index into the hotkeys */
+    int code[MAX_HK_PRESET_KEYS];
+    unsigned mods[MAX_HK_PRESET_KEYS];
+} HkPreset;
+
+int hk_open(const Mod *mod, const ModOption *option);      /* 0 when hotkeys.json is missing or broken */
+int hk_save(void);
+void hk_apply_preset(int preset);
+int hk_conflict(int index, int code, unsigned mods);        /* a key that may not share these, or -1 */
+int hk_clashes(int index);                                  /* a key it shares its key with against the rules, or -1 */
+void hk_key_text(int code, unsigned mods, WCHAR *out, int cap);
+int hk_matches(int index, const WCHAR *search);
+int hk_scan_code(WPARAM vk, LPARAM lparam);                 /* a key message's DirectInput code, 0 if none */
+void hk_cheat_sheet(void);
 
 /* ---- The game (game.c) ------------------------------------------------------------------ */
 
@@ -113,14 +152,16 @@ void shell_open(const WCHAR *path);
 
 /* ---- The window: state (main.c), layout and painting (ui.c) ----------------------------- */
 
-enum { OVERLAY_NONE, OVERLAY_CHOOSER, OVERLAY_SETTINGS };
+enum { OVERLAY_NONE, OVERLAY_CHOOSER, OVERLAY_SETTINGS, OVERLAY_HOTKEYS };
 enum { STATUS_INFO, STATUS_WARN, STATUS_ERROR };
 
 enum {
     ID_NONE, ID_BACKDROP, ID_PANEL, ID_LANG, ID_MINIMIZE, ID_CLOSE,
     ID_CHANGE, ID_MOD, ID_MOD_SETTINGS, ID_OPEN_MODS, ID_OPEN_LOG, ID_PLAY,
     ID_INSTALL, ID_BROWSE, ID_CANCEL,
-    ID_TOGGLE, ID_PREV, ID_NEXT, ID_CYCLE, ID_DEFAULTS, ID_SAVE
+    ID_TOGGLE, ID_PREV, ID_NEXT, ID_CYCLE, ID_DEFAULTS, ID_SAVE,
+    ID_HK_OPEN, ID_HK_SEARCH, ID_HK_SHEET, ID_HK_KEY, ID_HK_RESET, ID_HK_CLEAR,
+    ID_HK_SWAP, ID_HK_TAKE, ID_HK_KEEP, ID_HK_PRESET_PREV, ID_HK_PRESET, ID_HK_PRESET_NEXT, ID_HK_APPLY
 };
 
 #define ITEM_FOCUSABLE 1
@@ -163,6 +204,21 @@ typedef struct {
     int item_count;
     int hover_id, hover_param, press_id, press_param, focus_id, focus_param, show_focus;
     RECT mod_list;                  /* the scrolling part of the mod list */
+
+    /* The key editor (OVERLAY_HOTKEYS), opened from a mod's settings. */
+    Hotkey hk[MAX_HOTKEYS];
+    int hk_count, hk_group_count, hk_preset_count, hk_preset;
+    WCHAR hk_group[MAX_HK_GROUPS][LANGS][64];
+    HkPreset hk_presets[MAX_HK_PRESETS];
+    WCHAR hk_ini[MAX_PATH], hk_sheet[MAX_PATH], hk_note[320], hk_search[48];
+    int hk_note_kind, hk_option;   /* hk_option: the settings option that opened the editor */
+    int hk_scroll, hk_scroll_max;
+    int hk_capture;                 /* the key waiting for a key press, or -1 */
+    int hk_pending, hk_pending_code, hk_other;  /* a key press that needs a decision, and the key in its way */
+    unsigned hk_pending_mods;
+    int hk_row_count, hk_row_key[MAX_HK_ROWS], hk_row_top[MAX_HK_ROWS];   /* key -1 = a group's title */
+    int hk_row_group[MAX_HK_ROWS];
+    RECT hk_list;
 } App;
 
 extern App app;
@@ -174,6 +230,7 @@ void ui_layout(void);
 void ui_paint(HDC dc, DWORD *pixels, int width, int height);
 int ui_header_height(void);
 void ui_show_mod(int index);                 /* scrolls the mod list to show that row */
+void ui_show_hotkey(int row);                /* scrolls the key list to show that row */
 
 /* A mod's text in the current language, or English when it has none. */
 #define LOCAL(text) ((text)[lang][0] ? (text)[lang] : (text)[0])

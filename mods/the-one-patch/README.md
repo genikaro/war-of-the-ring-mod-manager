@@ -42,6 +42,17 @@ runes, the top row's above the ring, and neither reached the ring's ends. This h
 the patch too, at any resolution. Menus now draw their effects at 45°, and on a wide screen
 they stay inside the 4:3 area like the rest of the interface.
 
+**Change any key, for every profile.** Settings → **Hotkeys: Change…** lists all 204 keys the
+game lets players change, in 30 groups (camera, unit orders, hero abilities, each building…), in
+English or Russian, with a line on what each does and a search by action or by key. Click a row
+and press the new key. When two keys would clash by the game's rules, it names the other key
+and offers to swap, take the key or keep both; keys that already clash are shown in amber,
+including five clashes in the game's own defaults. **Hero abilities on Q W E R** is one click,
+with the keys it displaces moved to free ones, and **The game's keys** resets everything. A
+cheat sheet page lists every key to print. The keys are saved in `Hotkeys.ini` and apply to
+every profile; without that file each profile keeps its own keys, as without the patch. The
+plan for showing keys on the HUD and grid keys is in [HOTKEYS.md](HOTKEYS.md).
+
 ## Settings
 
 `TheOnePatch.ini`, next to the DLL. The mod manager's **Settings** button edits all but the
@@ -54,8 +65,14 @@ they stay inside the 4:3 area like the rest of the interface.
 | `[Interface] Keep4x3` | `1` | `1` keeps menus and the HUD 4:3 and centered; `0` stretches them as the game does. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
 
+`Hotkeys.ini`, also next to the DLL, is written by the key editor and by the patch when the
+game saves a profile's keys. It lists the keys that differ from the game's, by the names in
+`hotkeys.json` (`GUARD=G`, `QUICK_SAVE=Ctrl+Q`, `GARRISON=` for no key); see
+[HOTKEYS.md](HOTKEYS.md). Delete it to let each profile keep its own keys again.
+
 `TheOnePatch.log` is written next to the DLL on every start: the settings, the resolution, the
-camera's field of view and how many patch sites were applied.
+camera's field of view, how many patch sites were applied, and when keys were set from
+`Hotkeys.ini`.
 
 ## Checked
 
@@ -72,6 +89,9 @@ menus, at 1920×1080 and 1440×1080.
 - **Not checked yet:** save/load menus, campaign briefings, victory/defeat screens, chat, and the
   Evil side's campaign. Anything still drawn the stretched way will show up there first.
 - The in-game resolution list now has one entry, the configured size.
+- **Keys:** not yet checked by pressing them in a match, or by changing one in the game's own
+  key screen and seeing it written back to `Hotkeys.ini`. Next: the keys on the HUD's buttons
+  and tooltips, then grid keys ([HOTKEYS.md](HOTKEYS.md)).
 - Only one executable has been tried. Another build of `Rings.exe` may have different code at
   the patched addresses; the patch then skips those sites and says so in the log.
 
@@ -142,3 +162,17 @@ camera (`0x74FC30`, kept by `0x5A9550`) with the aspect set to 1.25.
 | --- | --- | --- |
 | `0x5A9550` call at `0x407D0B` in `0x407B9D` | Menus' effects projection (the loading screen included) | Field of view 45°, the engine's default, instead of the last camera's; narrowed to the 4:3 area on wide screens |
 | `0x5A9550` call at `0x407B3A` in `0x4078D6` | The HUD's effects projection | The battlefield camera's field of view without Hor+; narrowed to the 4:3 area |
+
+**Keys** (`src/hotkeys.c`). A profile's keys are a table at profile + `0x4E0`: one {scan code,
+modifier mask, enabled} per slot of `Hotkeys.lqr`, from `+4`. While `Hotkeys.ini` exists, the
+patch sets every key, from the file or the game's defaults, each time the game fills a table:
+
+| Address | What it is | Patch |
+| --- | --- | --- |
+| `0x4673B7` call at `0x55EB9C` | Load a profile's keys (the defaults `0x467401`, then the saved table) | Then the keys from `Hotkeys.ini` |
+| `0x467401` calls at `0x55E8A9`, `0x4022A0` | The defaults, for a new profile and for the live table (`0xB51450`) at start | The same |
+| `0x46736C` call at `0x55EA28` | Save a profile's keys | Then the keys that differ from the defaults are written to `Hotkeys.ini` |
+
+The defaults the patch compares against come from calling `0x467401` on a table of its own.
+When a profile becomes active the game copies its table into the live one and registers every
+key again (`0x413271`, `0x46886C`), so the keys from the file are the ones that work.

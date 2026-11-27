@@ -245,6 +245,100 @@ static void settings_save(void)
     close_overlay();
 }
 
+/* ---- The key editor ------------------------------------------------------------------------ */
+
+static void open_hotkeys(int o)
+{
+    const Mod *mod = &app.mods[app.settings_mod];
+    app.hk_option = o;
+    hk_open(mod, &mod->options[o]);
+    app.overlay = OVERLAY_HOTKEYS;
+    app.focus_id = ID_HK_SEARCH;
+    app.focus_param = 0;
+    app.press_id = ID_NONE;
+}
+
+static void close_hotkeys(void)
+{
+    app.hk_capture = app.hk_pending = -1;
+    app.overlay = OVERLAY_SETTINGS;
+    app.focus_id = ID_HK_OPEN;
+    app.focus_param = app.hk_option;
+    app.press_id = ID_NONE;
+}
+
+static void hotkeys_save(void)
+{
+    if (hk_save()) {
+        close_hotkeys();
+        return;
+    }
+    wsprintfW(app.hk_note, T(T_HK_SAVE_FAILED), app.hk_ini);
+    app.hk_note_kind = STATUS_ERROR;
+}
+
+/* A key was pressed for the key being set: take it, or ask when another key is in the way. */
+static void hotkey_pressed(int code, unsigned mods)
+{
+    int i = app.hk_capture;
+    app.hk_capture = -1;
+    if (app.hk[i].code == code && app.hk[i].mods == mods)
+        return;
+    int other = hk_conflict(i, code, mods);
+    if (other >= 0) {
+        app.hk_pending = i;
+        app.hk_pending_code = code;
+        app.hk_pending_mods = mods;
+        app.hk_other = other;
+        app.focus_id = ID_HK_SWAP;
+        app.focus_param = 0;
+        return;
+    }
+    app.hk[i].code = code;
+    app.hk[i].mods = mods;
+}
+
+/* ID_HK_SWAP, ID_HK_TAKE or ID_HK_KEEP: what to do with the key in the way. */
+static void hotkey_decide(int how)
+{
+    Hotkey *h = &app.hk[app.hk_pending], *other = &app.hk[app.hk_other];
+    if (how == ID_HK_SWAP) {
+        other->code = h->code;
+        other->mods = h->mods;
+    } else if (how == ID_HK_TAKE) {
+        other->code = 0;
+        other->mods = 0;
+    }
+    h->code = app.hk_pending_code;
+    h->mods = app.hk_pending_mods;
+    app.focus_id = ID_HK_KEY;
+    app.focus_param = app.hk_pending;
+    app.hk_pending = -1;
+}
+
+/* WM_KEYDOWN / WM_SYSKEYDOWN while a key is being set. */
+static void hotkey_capture(WPARAM vk, LPARAM lparam)
+{
+    if (vk == VK_ESCAPE) {
+        app.hk_capture = -1;
+        return;
+    }
+    if (vk == VK_SHIFT || vk == VK_CONTROL || vk == VK_MENU || vk == VK_LWIN || vk == VK_RWIN)
+        return;     /* a modifier on its own: wait for the key it goes with */
+    int code = hk_scan_code(vk, lparam);
+    if (!code)
+        return;
+    int alt = GetKeyState(VK_MENU) < 0 || (lparam & (1 << 29));    /* the message's own Alt flag */
+    unsigned mods = (GetKeyState(VK_CONTROL) < 0 ? 3 : 0) | (GetKeyState(VK_SHIFT) < 0 ? 12 : 0) | (alt ? 48 : 0);
+    hotkey_pressed(code, mods);
+}
+
+static void hotkeys_scroll(int pixels)
+{
+    app.hk_scroll += pixels;
+    redraw();
+}
+
 /* ---- Play ---------------------------------------------------------------------------------- */
 
 static DWORD WINAPI launch_thread(void *unused)
@@ -377,7 +471,10 @@ static void activate(int id, int param)
         break;
     case ID_CANCEL:
     case ID_BACKDROP:
-        close_overlay();
+        if (app.overlay == OVERLAY_HOTKEYS)
+            close_hotkeys();
+        else
+            close_overlay();
         break;
     case ID_TOGGLE:
         app.value_a[param] = !app.value_a[param];
@@ -393,7 +490,48 @@ static void activate(int id, int param)
         settings_defaults();
         break;
     case ID_SAVE:
-        settings_save();
+        if (app.overlay == OVERLAY_HOTKEYS)
+            hotkeys_save();
+        else
+            settings_save();
+        break;
+    case ID_HK_OPEN:
+        open_hotkeys(param);
+        break;
+    case ID_HK_SEARCH:
+        break;
+    case ID_HK_SHEET:
+        hk_cheat_sheet();
+        break;
+    case ID_HK_KEY:
+        app.hk_capture = param;
+        app.hk_pending = -1;
+        break;
+    case ID_HK_RESET:
+        app.hk[param].code = app.hk[param].def_code;
+        app.hk[param].mods = app.hk[param].def_mods;
+        break;
+    case ID_HK_CLEAR:
+        app.hk[param].code = 0;
+        app.hk[param].mods = 0;
+        break;
+    case ID_HK_SWAP:
+    case ID_HK_TAKE:
+    case ID_HK_KEEP:
+        if (app.hk_pending >= 0)
+            hotkey_decide(id);
+        break;
+    case ID_HK_PRESET_PREV:
+        app.hk_preset = (app.hk_preset + app.hk_preset_count - 1) % app.hk_preset_count;
+        break;
+    case ID_HK_PRESET:
+    case ID_HK_PRESET_NEXT:
+        app.hk_preset = (app.hk_preset + 1) % app.hk_preset_count;
+        break;
+    case ID_HK_APPLY:
+        hk_apply_preset(app.hk_preset);
+        wsprintfW(app.hk_note, T(T_HK_PRESET_DONE), LOCAL(app.hk_presets[app.hk_preset].name));
+        app.hk_note_kind = STATUS_INFO;
         break;
     }
     redraw();
@@ -445,12 +583,61 @@ static void move_focus(int step)
     app.show_focus = 1;
     if (it->id == ID_MOD || it->id == ID_MOD_SETTINGS)
         ui_show_mod(it->param);
+    if (it->id == ID_HK_KEY)
+        for (int r = 0; r < app.hk_row_count; r++)
+            if (app.hk_row_key[r] == it->param)
+                ui_show_hotkey(r);
     redraw();
+}
+
+/* Keys for the search box and the key editor; 1 when the key was used. */
+static int hotkeys_key(WPARAM key)
+{
+    int searching = app.focus_id == ID_HK_SEARCH;
+    switch (key) {
+    case VK_ESCAPE:
+        if (app.hk_pending >= 0) {
+            app.focus_id = ID_HK_KEY;
+            app.focus_param = app.hk_pending;
+            app.hk_pending = -1;
+        } else if (searching && app.hk_search[0]) {
+            app.hk_search[0] = 0;
+        } else {
+            close_hotkeys();
+        }
+        redraw();
+        return 1;
+    case VK_BACK:
+        if (!searching)
+            return 0;
+        if (app.hk_search[0]) {
+            app.hk_search[lstrlenW(app.hk_search) - 1] = 0;
+            app.hk_scroll = 0;
+            redraw();
+        }
+        return 1;
+    case VK_SPACE:
+    case VK_LEFT:
+    case VK_RIGHT:
+        return searching;       /* a space is typed (WM_CHAR); the arrows have nothing to move */
+    case VK_RETURN:
+        if (!searching)
+            return 0;
+        move_focus(1);          /* to the first key that matches */
+        return 1;
+    case VK_PRIOR:
+    case VK_NEXT:
+        hotkeys_scroll((key == VK_PRIOR ? -1 : 1) * 260);
+        return 1;
+    }
+    return 0;
 }
 
 static void key_down(WPARAM key)
 {
     int shift = GetKeyState(VK_SHIFT) < 0;
+    if (app.overlay == OVERLAY_HOTKEYS && hotkeys_key(key))
+        return;
     switch (key) {
     case VK_TAB:
         move_focus(shift ? -1 : 1);
@@ -477,7 +664,7 @@ static void key_down(WPARAM key)
             activate(app.focus_id, app.focus_param);
         else if (key == VK_RETURN && app.overlay == OVERLAY_NONE)
             activate(ID_PLAY, 0);
-        else if (key == VK_RETURN && app.overlay == OVERLAY_SETTINGS)
+        else if (key == VK_RETURN && (app.overlay == OVERLAY_SETTINGS || app.overlay == OVERLAY_HOTKEYS))
             activate(ID_SAVE, 0);
         break;
     case VK_ESCAPE:
@@ -577,6 +764,14 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         break;
     case WM_LBUTTONDOWN: {
         const Item *it = hit((short)LOWORD(lparam), (short)HIWORD(lparam));
+        if (app.overlay == OVERLAY_HOTKEYS) {
+            int deciding = it && (it->id == ID_HK_SWAP || it->id == ID_HK_TAKE || it->id == ID_HK_KEEP);
+            if (app.hk_capture >= 0 || (app.hk_pending >= 0 && !deciding)) {
+                app.hk_capture = app.hk_pending = -1;
+                redraw();
+                it = hit((short)LOWORD(lparam), (short)HIWORD(lparam));
+            }
+        }
         if (it && it->id != ID_PANEL && !(it->flags & ITEM_DISABLED)) {
             app.press_id = it->id;
             app.press_param = it->param;
@@ -613,21 +808,47 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         }
         return 0;
     case WM_MOUSEWHEEL:
-        if (app.overlay == OVERLAY_NONE && app.scroll_max > 0) {
+        if (app.overlay == OVERLAY_HOTKEYS) {
+            hotkeys_scroll(-(short)HIWORD(wparam) * 78 / WHEEL_DELTA);
+        } else if (app.overlay == OVERLAY_NONE && app.scroll_max > 0) {
             app.scroll -= (short)HIWORD(wparam) * 40 / WHEEL_DELTA;
             redraw();
         }
         return 0;
     case WM_KEYDOWN:
+    case WM_SYSKEYDOWN:
+        if (app.overlay == OVERLAY_HOTKEYS && app.hk_capture >= 0) {
+            hotkey_capture(wparam, lparam);
+            redraw();
+            return 0;
+        }
+        if (message == WM_SYSKEYDOWN)
+            break;
         key_down(wparam);
         return 0;
+    case WM_CHAR:
+    case WM_SYSCHAR:
+        if (app.overlay == OVERLAY_HOTKEYS && app.hk_capture < 0 && message == WM_CHAR &&
+            app.focus_id == ID_HK_SEARCH && wparam >= 32 && wparam != 127) {
+            int n = lstrlenW(app.hk_search);
+            if (n < (int)(sizeof app.hk_search / sizeof app.hk_search[0]) - 1) {
+                app.hk_search[n] = (WCHAR)wparam;
+                app.hk_search[n + 1] = 0;
+                app.hk_scroll = 0;
+                redraw();
+            }
+            return 0;
+        }
+        if (app.overlay == OVERLAY_HOTKEYS && app.hk_capture >= 0)
+            return 0;   /* the key that was just set */
+        break;
     case WM_DROPFILES: {
         WCHAR path[MAX_PATH];
         HDROP drop = (HDROP)wparam;
         UINT got = DragQueryFileW(drop, 0, path, MAX_PATH);
         DragFinish(drop);
         if (got && !app.launching) {
-            if (app.overlay == OVERLAY_SETTINGS)
+            if (app.overlay == OVERLAY_SETTINGS || app.overlay == OVERLAY_HOTKEYS)
                 close_overlay();
             picked(path);
             redraw();

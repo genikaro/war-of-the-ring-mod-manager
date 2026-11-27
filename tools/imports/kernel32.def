@@ -70,3 +70,6 @@ lstrcpyW@8
 lstrcpynW@12
 lstrlenW@4
 FindFirstFileExW@24
+GetPrivateProfileSectionA@16
+GetPrivateProfileSectionW@16
+CompareFileTime@8

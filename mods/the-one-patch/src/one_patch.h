@@ -21,6 +21,8 @@ typedef struct {
 extern OpConfig op_config;
 
 void op_log(const char *format, ...);
+/* dst = the DLL's folder \ name. */
+void op_mod_file(char *dst, const char *name);
 
 /* Overwrites len bytes at addr after checking that expect (len bytes) is what is there now. */
 int op_patch_bytes(DWORD addr, const void *expect, const void *bytes, int len, const char *what);
@@ -40,3 +42,4 @@ void op_resolution_install(void);
 void op_view_install(void);
 void op_interface_install(void);
 void op_effects_install(void);
+void op_hotkeys_install(void);
