@@ -29,6 +29,7 @@ TerminateProcess@8
 VirtualAllocEx@20
 VirtualProtect@16
 VirtualProtectEx@20
+VirtualQuery@12
 WaitForSingleObject@8
 WriteFile@20
 WriteProcessMemory@20

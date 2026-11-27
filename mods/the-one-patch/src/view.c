@@ -32,6 +32,13 @@ static float x87_atan(float x)
     return r;
 }
 
+static float last_fov, last_wide;
+
+float op_unwidened_fov(float fov)
+{
+    return last_wide != 0.0f && fov == last_wide ? last_fov : fov;
+}
+
 float __cdecl op_camera_fov(float fov, BYTE *camera)
 {
     /* Not the main menu's scene or the cutscenes: they were framed for 4:3, and widening them
@@ -45,6 +52,8 @@ float __cdecl op_camera_fov(float fov, BYTE *camera)
         return fov;
     float widen = (3.0f * (float)w) / (4.0f * (float)h);
     float wide = 2.0f * x87_atan(x87_tan(fov * 0.5f) * widen);
+    last_fov = fov;
+    last_wide = wide;
     static int logged;
     if (logged < 1) {
         logged++;

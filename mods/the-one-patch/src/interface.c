@@ -342,9 +342,26 @@ static DWORD *screen_instances[0x60];
 #define SCREEN_MENU_LOADING_SCREEN 0x00
 #define SCREEN_GAME_CONSOLE 0x05
 
+#define SCREEN_INDEX 0x1C     /* the Screens table index OPEN_SCREEN stored */
+
+/* The game frees screens (starting a new game frees the console), so a remembered instance
+ * may be gone: it counts only while its memory is still there and still holds that screen. */
+static BYTE *live_screen(int screen)
+{
+    DWORD *instance = screen_instances[screen];
+    MEMORY_BASIC_INFORMATION memory;
+    if (!instance || !VirtualQuery(instance, &memory, sizeof memory) || memory.State != MEM_COMMIT ||
+        (memory.Protect & (PAGE_NOACCESS | PAGE_GUARD)) ||
+        (BYTE *)instance + 0x40 > (BYTE *)memory.BaseAddress + memory.RegionSize)
+        return NULL;
+    if (instance[0] < 0x6F8000 || instance[0] >= 0x750000 || (int)instance[SCREEN_INDEX / 4] != screen)
+        return NULL;
+    return (BYTE *)instance;
+}
+
 static int screen_visible(int screen)
 {
-    BYTE *instance = (BYTE *)screen_instances[screen];
+    BYTE *instance = live_screen(screen);
     return instance && instance[SCREEN_VISIBLE];
 }
 
@@ -362,7 +379,7 @@ int op_view_widens(void)
 void __cdecl op_hit_point(DWORD *instance, float *x)
 {
     for (int screen = 0; screen < (int)(sizeof screen_instances / sizeof *screen_instances); screen++)
-        if (screen_instances[screen] == instance) {
+        if (screen_instances[screen] == instance && (int)instance[SCREEN_INDEX / 4] == screen) {
             int side = screen_side(screen);
             if (side == 1 || side == -1)
                 *x -= (float)side * spare_half();
@@ -372,7 +389,11 @@ void __cdecl op_hit_point(DWORD *instance, float *x)
 
 void __cdecl op_note_screen(int screen, DWORD *instance)
 {
-    if (screen >= 0 && screen < (int)(sizeof screen_instances / sizeof *screen_instances))
+    int count = (int)(sizeof screen_instances / sizeof *screen_instances);
+    for (int other = 0; other < count; other++)   /* a freed screen's memory, reused */
+        if (screen_instances[other] == instance)
+            screen_instances[other] = NULL;
+    if (screen >= 0 && screen < count)
         screen_instances[screen] = instance;
     if (op_config.log_screens) {
         DWORD *vtable = (DWORD *)instance[0];

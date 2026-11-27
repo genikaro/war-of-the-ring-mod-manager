@@ -33,6 +33,15 @@ screen instead:
 - the **hero portraits** stay at the right edge and the **messages** at the top-left corner,
   the same distance from the screen's edge as at 4:3; the portraits can be clicked there.
 
+**The loading screen's flames burn on the runes.** Two flames etch the ring, one along the top
+row of runes and one along the bottom row, from the ring's left end to its right. The game
+draws them with whatever field of view the last 3D camera had. That is 45° only on the first
+frame after the game starts; then the scenes being loaded (or the battlefield, after a mission)
+leave 58–75°, which lifted both flames a row too high: the bottom row's flame burned on the top
+runes, the top row's above the ring, and neither reached the ring's ends. This happens without
+the patch too, at any resolution. Menus now draw their effects at 45°, and on a wide screen
+they stay inside the 4:3 area like the rest of the interface.
+
 ## Settings
 
 `TheOnePatch.ini`, next to the DLL. The mod manager's **Settings** button edits all but the
@@ -54,13 +63,12 @@ On Windows 11 at 1920×1080 with the Russian `Rings.exe` 1.01.0011 (SHA-256 `7d9
 itself a community widescreen-patched executable): the main menu, single player menu,
 skirmish setup, a skirmish match (selection, unit portraits, command card, tooltips, minimap
 markers and clicks, cursor), loading a saved game, the in-game menu and objectives, the Light
-campaign map and its first mission (hero portrait, messages, mission cinematic).
+campaign map and its first mission (hero portrait, messages and their line wrapping, mission
+cinematic). The loading screen's flames on the first load and on a skirmish started from the
+menus, at 1920×1080 and 1440×1080.
 
 ## Known issues and next steps
 
-- **The loading screen's flame** has not been fixed: where it is wrong is not pinned down yet.
-- **Message lines** cut at the right of the messages panel were not rechecked after the label
-  fix.
 - **Not checked yet:** save/load menus, campaign briefings, victory/defeat screens, chat, and the
   Evil side's campaign. Anything still drawn the stretched way will show up there first.
 - The in-game resolution list now has one entry, the configured size.
@@ -118,5 +126,19 @@ screen's own hit test
 for screens 12 and 60 the point moves back by the same shift first, so clicks reach the moved
 widgets.
 
+The battlefield view widens only while the console screen (5) is shown. The patch checks that
+screen's visible byte only while the remembered instance is still there: starting a new game
+frees the console, and 0.3.0 read the freed memory and could crash on the game's first frame.
+
 Left to the game's own math, which is right for a full screen: the 3D world and what is drawn
 in it (selection circles, the selection box). Health bars have not been looked at yet.
+
+**Interface effects** (`src/effects.c`). Sprite effects placed by screens (effect widgets,
+vtable `0x727500`; the pool at `0xBF7900`, drawn by `0x648594`) live in a small 3D space: the
+camera stands at (0, −5, 0) looking along +y, z up. Their projection is copied from the last
+camera (`0x74FC30`, kept by `0x5A9550`) with the aspect set to 1.25.
+
+| Address | What it is | Patch |
+| --- | --- | --- |
+| `0x5A9550` call at `0x407D0B` in `0x407B9D` | Menus' effects projection (the loading screen included) | Field of view 45°, the engine's default, instead of the last camera's; narrowed to the 4:3 area on wide screens |
+| `0x5A9550` call at `0x407B3A` in `0x4078D6` | The HUD's effects projection | The battlefield camera's field of view without Hor+; narrowed to the 4:3 area |

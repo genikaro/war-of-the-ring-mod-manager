@@ -33,7 +33,10 @@ int op_patch_jump(DWORD addr, const void *expect, int expect_len, const void *ta
 void op_screen_size(int *width, int *height);
 /* The 3D view should widen now (the battlefield; not menus or cutscenes). */
 int op_view_widens(void);
+/* A field of view as the game set it, if it is the one Hor+ last widened it to. */
+float op_unwidened_fov(float fov);
 
 void op_resolution_install(void);
 void op_view_install(void);
 void op_interface_install(void);
+void op_effects_install(void);
