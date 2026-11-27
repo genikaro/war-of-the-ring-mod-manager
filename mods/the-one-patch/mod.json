@@ -1,7 +1,7 @@
 {
   "id": "the-one-patch",
   "name": "The One Patch",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "description": "The main patch: modern resolutions without stretching, and later keys, fixes and quality-of-life changes.",
   "game": {
     "executable": "Rings.exe",

@@ -108,7 +108,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     log_file = CreateFileA(log_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                            FILE_ATTRIBUTE_NORMAL, NULL);
 
-    op_log("The One Patch 0.2.0");
+    op_log("The One Patch 0.3.0");
     read_config();
     op_log("config: Width=%d Height=%d WidenView=%d Keep4x3=%d", op_config.width, op_config.height,
            op_config.widen_view, op_config.interface_4x3);

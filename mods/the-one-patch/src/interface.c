@@ -48,12 +48,28 @@ static const BYTE widget_construct_code[7] = {0x6A, 0x08, 0x5A, 0x52, 0x8D, 0x46
 #define WIDGET_TRACK      0x5DBE63
 #define WIDGET_TRACK_SITE 0x5CEA3D
 
-/* Screens whose controls belong at a screen edge rather than in the 4:3 area. */
+/* WIDGET_SIZE (ecx = layout track, time on the stack, ret 4) writes the width to [edi] and the
+ * height to [esi]; called in the widget update right after the position. */
+#define WIDGET_SIZE      0x5DBF25
+#define WIDGET_SIZE_SITE 0x5CEA84
+/* A 3D model shown in the interface (cutscene speakers, 0x5C9399) gets its viewport from
+ * MODEL_RECT (eax = model widget, esi = &rect left, top, right, bottom in pixels), which is
+ * the render target's width times the widget's normalized x: the stretched mapping. */
+#define MODEL_RECT      0x5EF291
+#define MODEL_RECT_SITE 0x5C9B0F
+/* Every screen's hit test (vtable +0x13C, ret 8). */
+#define SCREEN_HIT_TEST        0x5CA0FB
+#define SCREEN_HIT_TEST_RESUME 0x5CA100   /* after push ebp; mov ebp,esp; push ecx; push ecx */
+static const BYTE screen_hit_test_code[5] = {0x55, 0x8B, 0xEC, 0x51, 0x51};
+
+/* Screens whose widgets belong at the screen's edges rather than in the 4:3 area. */
+#define SIDE_FIT 2   /* full-width widgets span the screen, the others stay in the 4:3 area */
 static int screen_side(int screen)
 {
     switch (screen) {
-    case 0x0C: return 1;    /* SCREEN_GAME_CONSOLE_HERO_PORTRAITS: right edge */
-    case 0x3C: return -1;   /* SCREEN_GAME_CONSOLE_MESSAGES: left edge */
+    case 0x0C: return 1;          /* SCREEN_GAME_CONSOLE_HERO_PORTRAITS: right edge */
+    case 0x3C: return -1;         /* SCREEN_GAME_CONSOLE_MESSAGES: left edge */
+    case 0x39: return SIDE_FIT;   /* SCREEN_CINEMATIC_BARS: the bars span the screen */
     }
     return 0;
 }
@@ -68,6 +84,7 @@ static const DWORD text_layout_sites[] = {
     0x5D234B,   /* 0x5D230F character at a normalized width */
     0x5D24C5,   /* 0x5D2489 character at a normalized width */
     0x5D0B35,   /* 0x5D0AE9 line break for a normalized width */
+    0x5D1C8A,   /* 0x5D1C2B build a text: its normalized width (+0x20) is pixels / width */
 };
 static const DWORD glyph_sites[] = {
     0x5D2A19,   /* in 0x5D2880 */
@@ -97,6 +114,12 @@ static const DWORD mouse_sites[] = {
  * 1 / width as the size of a pixel, to scroll its lines by whole pixels. */
 #define GET_SCREEN_SIZE    0x41246E
 #define MESSAGES_PIXEL     0x47220C
+/* A cutscene speaker's 3D head (0x555CE1, from the cinematic screen) gets its viewport from
+ * its frame widget's normalized rectangle times the screen size: the stretched mapping. It
+ * gets the interface width, and its x the interface offset. */
+#define SPEAKER_SIZE       0x555CF3
+#define SPEAKER_X          0x555D4F   /* mov [ebp-0x2C],eax (viewport x); fld [ebp-0xC] */
+static const BYTE speaker_x_code[6] = {0x89, 0x45, 0xD4, 0xD9, 0x45, 0xF4};
 static const BYTE pointer_field_code[6] = {0xDB, 0x46, 0x08, 0x8B, 0x45, 0xFC};
 
 /* Minimap overlays (unit dots, alerts, the camera frame) are laid out by the game in
@@ -147,15 +170,29 @@ int op_loading_screen = -1;   /* Screens table index being loaded, or -1 */
 
 /* Widgets created by a screen that belongs at an edge, with that side (+1 right, -1 left).
  * Every widget passes WIDGET_CONSTRUCT, so a pointer reused by another widget is dropped. */
-static struct { BYTE *widget; int side; } edge_widgets[512];
+static struct { BYTE *widget; int side; int spans; } edge_widgets[512];
 static int edge_widget_count;
 
-static int widget_side(BYTE *widget)
+static int find_edge_widget(BYTE *widget)
 {
     for (int i = 0; i < edge_widget_count; i++)
         if (edge_widgets[i].widget == widget)
-            return edge_widgets[i].side;
-    return 0;
+            return i;
+    return -1;
+}
+
+/* Half the spare width, in normalized interface units; 0 when the screen is not wider than
+ * 4:3 or the interface is stretched. */
+static float spare_half(void)
+{
+    if (!op_config.interface_4x3)
+        return 0.0f;
+    int w = 0, h = 0;
+    op_screen_size(&w, &h);
+    if (h <= 0 || w * 3 <= h * 4)
+        return 0.0f;
+    float interface_width = (float)h * 4.0f / 3.0f;
+    return ((float)w - interface_width) * 0.5f / interface_width;
 }
 
 void __cdecl op_widget_constructed(BYTE *widget)
@@ -169,6 +206,7 @@ void __cdecl op_widget_constructed(BYTE *widget)
     if (side && edge_widget_count < (int)(sizeof edge_widgets / sizeof *edge_widgets)) {
         edge_widgets[edge_widget_count].widget = widget;
         edge_widgets[edge_widget_count].side = side;
+        edge_widgets[edge_widget_count].spans = 0;
         edge_widget_count++;
     }
 }
@@ -177,8 +215,9 @@ void __cdecl op_screen_loaded(int screen)
 {
     int side = screen_side(screen);
     if (side && op_config.interface_4x3)
-        op_log("interface: screen %d kept at the %s edge (%d widgets so far)", screen,
-               side > 0 ? "right" : "left", edge_widget_count);
+        op_log("interface: screen %d kept at %s (%d widgets so far)", screen,
+               side == SIDE_FIT ? "both edges" : side > 0 ? "the right edge" : "the left edge",
+               edge_widget_count);
 }
 
 /* A widget's position is re-read from its layout's animation track (WIDGET_TRACK, into a
@@ -187,21 +226,98 @@ void __cdecl op_screen_loaded(int screen)
  * from the 4:3 area's; its quads, texts and hit test all follow. */
 void __cdecl op_widget_tracked(BYTE *widget, float *rect)
 {
-    int side = widget_side(widget);
-    if (!side || !op_config.interface_4x3)
+    int i = find_edge_widget(widget);
+    float shift = i < 0 ? 0.0f : spare_half();
+    if (shift == 0.0f)
         return;
+    int side = edge_widgets[i].side;
+    if (side == SIDE_FIT) {
+        /* A widget starting at the left edge spans the screen (its width grows in
+         * op_widget_sized); the others stay in the 4:3 area. (The speakers' 3D heads are
+         * drawn only while their frame is on the 4:3 area's own coordinates.) */
+        edge_widgets[i].spans = rect[0] <= 0.001f;
+        if (!edge_widgets[i].spans)
+            return;
+        side = -1;
+    }
+    rect[0] += (float)side * shift;
+}
+
+/* The width the widget update just read from the layout (see op_widget_tracked). */
+void __cdecl op_widget_sized(BYTE *widget, float *width)
+{
+    int i = find_edge_widget(widget);
+    if (i >= 0 && edge_widgets[i].spans)
+        *width += 2.0f * spare_half();
+}
+
+/* MODEL_RECT's pixel rectangle, remapped from the stretched layout into the interface area,
+ * when the model is drawn on the screen itself. */
+void __cdecl op_model_rect(BYTE *model, int *rect)
+{
     int w = 0, h = 0;
     op_screen_size(&w, &h);
-    if (h <= 0 || w * 3 <= h * 4)
+    if (!op_config.interface_4x3 || h <= 0 || w * 3 <= h * 4)
+        return;
+    /* The render target, found as MODEL_RECT finds it. */
+    DWORD target = *(DWORD *)(model + 0x598);
+    target = target ? *(DWORD *)(target + 8) : 0;
+    target = target ? *(DWORD *)(target + 4) : 0;
+    target = target ? *(DWORD *)(target + 8) : 0;
+    if (op_config.log_screens) {
+        static int logged;
+        if (logged++ < 20)
+            op_log("model %08x target %dx%d rect %d,%d,%d,%d", (DWORD)model, target ? *(int *)(target + 8) : -1,
+                   target ? *(int *)(target + 12) : -1, rect[0], rect[1], rect[2], rect[3]);
+    }
+    if (!target || *(int *)(target + 8) != w)
         return;
     float interface_width = (float)h * 4.0f / 3.0f;
-    rect[0] += (float)side * ((float)w - interface_width) * 0.5f / interface_width;
+    float offset = ((float)w - interface_width) * 0.5f, scale = interface_width / (float)w;
+    rect[0] = (int)(offset + (float)rect[0] * scale + 0.5f);
+    rect[2] = (int)(offset + (float)rect[2] * scale + 0.5f);
+}
+
+/* [Debug] LogScreens: small quads that move, with the code addresses on the stack. */
+static void trace_moving_quad(BYTE *control)
+{
+    static struct { BYTE *quad; float nx; } last[256];
+    static int count, traced;
+    float nx = F(control, CONTROL_NX);
+    if (traced >= 60 || F(control, CONTROL_NW) >= 0.1f)
+        return;
+    int i = 0;
+    while (i < count && last[i].quad != control)
+        i++;
+    if (i == count) {
+        if (count == 256)
+            return;
+        last[count].quad = control;
+        last[count++].nx = nx;
+        return;
+    }
+    if (last[i].nx == nx)
+        return;
+    last[i].nx = nx;
+    traced++;
+    DWORD *stack = (DWORD *)&control;
+    char line[400];
+    int n = wsprintfA(line, "moving quad %08x nx=%d ny=%d nw=%d from", (DWORD)control, (int)(nx * 1000),
+                      (int)(F(control, 0x78) * 1000), (int)(F(control, CONTROL_NW) * 1000));
+    for (int k = 0, found = 0; k < 200 && found < 8; k++)
+        if (stack[k] >= 0x401000 && stack[k] < 0x6F8000) {
+            n += wsprintfA(line + n, " %06x", stack[k]);
+            found++;
+        }
+    op_log("%s", line);
 }
 
 void __cdecl op_place_control(BYTE *control)
 {
     int w = 0, h = 0;
     op_screen_size(&w, &h);
+    if (op_config.log_screens)
+        trace_moving_quad(control);
     if (!op_config.interface_4x3 || h <= 0 || w * 3 <= h * 4)
         return;
     float interface_width = (float)h * 4.0f / 3.0f;
@@ -220,20 +336,62 @@ void __cdecl op_place_control(BYTE *control)
     }
 }
 
-void __cdecl op_note_screen(int screen)
+/* Each screen's instance, by Screens table index, as OPEN_SCREEN saw it. */
+static DWORD *screen_instances[0x60];
+#define SCREEN_VISIBLE 0x31   /* byte: the screen is shown */
+#define SCREEN_MENU_LOADING_SCREEN 0x00
+#define SCREEN_GAME_CONSOLE 0x05
+
+static int screen_visible(int screen)
 {
-    if (op_config.log_screens)
-        op_log("screen %d opening", screen);
+    BYTE *instance = (BYTE *)screen_instances[screen];
+    return instance && instance[SCREEN_VISIBLE];
+}
+
+/* The 3D view should widen: on the battlefield, while the in-game console is shown. Not in
+ * the main menu's scene or in cutscenes, which were framed for 4:3. (The loading screen's
+ * visible flag stays set behind the main menu, so it cannot tell the two apart.) */
+int op_view_widens(void)
+{
+    return screen_visible(SCREEN_GAME_CONSOLE);
+}
+
+/* SCREEN_HIT_TEST (ecx = screen, normalized point x, y on the stack) checks the point against
+ * hit rectangles made when the screen opened, which stay where the layout put them. For a
+ * screen kept at an edge, the point moves back by the same shift its widgets moved by. */
+void __cdecl op_hit_point(DWORD *instance, float *x)
+{
+    for (int screen = 0; screen < (int)(sizeof screen_instances / sizeof *screen_instances); screen++)
+        if (screen_instances[screen] == instance) {
+            int side = screen_side(screen);
+            if (side == 1 || side == -1)
+                *x -= (float)side * spare_half();
+            return;
+        }
+}
+
+void __cdecl op_note_screen(int screen, DWORD *instance)
+{
+    if (screen >= 0 && screen < (int)(sizeof screen_instances / sizeof *screen_instances))
+        screen_instances[screen] = instance;
+    if (op_config.log_screens) {
+        DWORD *vtable = (DWORD *)instance[0];
+        op_log("screen %d opening: instance %08x vtable %08x +4c=%06x +74=%06x +13c=%06x", screen,
+               (DWORD)instance, (DWORD)vtable, vtable[0x4C / 4], vtable[0x74 / 4], vtable[0x13C / 4]);
+    }
 }
 
 DWORD op_open_screen_resume = OPEN_SCREEN_RESUME, op_widget_construct_resume = WIDGET_CONSTRUCT_RESUME;
-extern void op_open_screen_stub(void), op_widget_construct_stub(void), op_widget_track_stub(void);
-DWORD op_widget_track = WIDGET_TRACK, op_track_return;
-float *op_track_rect;
+extern void op_open_screen_stub(void), op_widget_construct_stub(void), op_widget_track_stub(void),
+    op_widget_size_stub(void), op_model_rect_stub(void), op_hit_test_stub(void);
+DWORD op_hit_test_resume = SCREEN_HIT_TEST_RESUME;
+DWORD op_widget_track = WIDGET_TRACK, op_track_return, op_widget_size = WIDGET_SIZE, op_size_return,
+      op_model_rect_fn = MODEL_RECT, op_model_return;
+float *op_track_rect, *op_size_width;
 extern void op_layout_size_stub(void), op_mouse_size_stub(void), op_control_quad_stub(void),
     op_glyph_stub(void), op_text_box_left_stub(void), op_text_box_right_stub(void),
     op_pointer_arg_c_stub(void), op_pointer_arg_10_stub(void), op_pointer_field_stub(void),
-    op_pointer_icon_stub(void), op_screen_size_ui_stub(void),
+    op_pointer_icon_stub(void), op_screen_size_ui_stub(void), op_speaker_x_stub(void),
     op_quad_remap_stub(void), op_line_remap_stub(void), op_frame_remap_stub(void);
 DWORD op_get_screen_size = GET_SCREEN_SIZE;
 
@@ -262,6 +420,13 @@ __asm__(
     POINTER_STUB("op_pointer_arg_c_stub", "[ebp+0xC]")
     POINTER_STUB("op_pointer_arg_10_stub", "[ebp+0x10]")
     POINTER_STUB("op_pointer_icon_stub", "[ebp-4]")
+    /* Replaces "mov [ebp-0x2C],eax; fld [ebp-0xC]" in 0x555CE1: the head's viewport x. */
+    ".globl _op_speaker_x_stub\n"
+    "_op_speaker_x_stub:\n"
+    "    add eax, dword ptr [_op_interface_offset]\n"
+    "    mov dword ptr [ebp-0x2C], eax\n"
+    "    fld dword ptr [ebp-0xC]\n"
+    "    ret\n"
     /* GET_SCREEN_SIZE narrowed to the interface. */
     ".globl _op_screen_size_ui_stub\n"
     "_op_screen_size_ui_stub:\n"
@@ -333,9 +498,11 @@ __asm__(
     "    mov eax, dword ptr [esp+8]\n"
     "    mov dword ptr [_op_loading_screen], eax\n"
     "    push ecx\n"
+    "    push ecx\n"
     "    push eax\n"
     "    call _op_note_screen\n"
     "    pop eax\n"
+    "    pop ecx\n"
     "    pop ecx\n"
     "    push eax\n"
     "    call 1f\n"                                  /* thiscall, pops its argument */
@@ -364,6 +531,48 @@ __asm__(
     "    add esp, 8\n"
     "    pop eax\n"
     "    jmp dword ptr [_op_track_return]\n"
+    /* SCREEN_HIT_TEST: adjust the point's x (at [esp+4]) for edge screens, then go on. */
+    ".globl _op_hit_test_stub\n"
+    "_op_hit_test_stub:\n"
+    "    pushad\n"
+    "    lea eax, [esp+36]\n"                          /* x, past the 8 saved registers and the return */
+    "    push eax\n"
+    "    push ecx\n"
+    "    call _op_hit_point\n"
+    "    add esp, 8\n"
+    "    popad\n"
+    "    push ebp\n"                                   /* the replaced instructions */
+    "    mov ebp, esp\n"
+    "    push ecx\n"
+    "    push ecx\n"
+    "    jmp dword ptr [_op_hit_test_resume]\n"
+    /* WIDGET_SIZE, then the width of spanning widgets. edi = &width. */
+    ".globl _op_widget_size_stub\n"
+    "_op_widget_size_stub:\n"
+    "    pop dword ptr [_op_size_return]\n"
+    "    mov dword ptr [_op_size_width], edi\n"
+    "    call dword ptr [_op_widget_size]\n"
+    "    push eax\n"
+    "    push dword ptr [_op_size_width]\n"
+    "    push ebx\n"
+    "    call _op_widget_sized\n"
+    "    add esp, 8\n"
+    "    pop eax\n"
+    "    jmp dword ptr [_op_size_return]\n"
+    /* MODEL_RECT (eax = model, esi = &rect), then the remap. */
+    ".globl _op_model_rect_stub\n"
+    "_op_model_rect_stub:\n"
+    "    pop dword ptr [_op_model_return]\n"
+    "    push eax\n"
+    "    call dword ptr [_op_model_rect_fn]\n"
+    "    pop eax\n"
+    "    pushad\n"
+    "    push esi\n"
+    "    push eax\n"
+    "    call _op_model_rect\n"
+    "    add esp, 8\n"
+    "    popad\n"
+    "    jmp dword ptr [_op_model_return]\n"
     /* WIDGET_CONSTRUCT: note the widget (esi), then run the replaced instructions. */
     ".globl _op_widget_construct_stub\n"
     "_op_widget_construct_stub:\n"
@@ -438,7 +647,11 @@ void op_interface_install(void)
     patched += op_patch_jump(WIDGET_CONSTRUCT, widget_construct_code, sizeof widget_construct_code,
                              op_widget_construct_stub, "widget creation");
     patched += op_patch_call(WIDGET_TRACK_SITE, WIDGET_TRACK, op_widget_track_stub, "widget position");
-    total++;
+    patched += op_patch_call(WIDGET_SIZE_SITE, WIDGET_SIZE, op_widget_size_stub, "widget size");
+    patched += op_patch_call(MODEL_RECT_SITE, MODEL_RECT, op_model_rect_stub, "3D model viewport");
+    patched += op_patch_jump(SCREEN_HIT_TEST, screen_hit_test_code, sizeof screen_hit_test_code,
+                             op_hit_test_stub, "screen hit test");
+    total += 4;
     total += 2;
     for (unsigned i = 0; i < sizeof text_layout_sites / sizeof *text_layout_sites; i++, total++)
         patched += op_patch_call(text_layout_sites[i], GET_RENDER_SIZE, op_layout_size_stub, "text layout");
@@ -458,6 +671,9 @@ void op_interface_install(void)
     patched += op_patch_call(POINTER_ICON, GET_RENDER_SIZE, op_pointer_icon_stub, "pointer icon");
     patched += op_patch_call(POINTER_CURSOR, GET_RENDER_SIZE, op_pointer_arg_c_stub, "mouse cursor");
     patched += op_patch_call(MESSAGES_PIXEL, GET_SCREEN_SIZE, op_screen_size_ui_stub, "messages pixel size");
+    patched += op_patch_call(SPEAKER_SIZE, GET_SCREEN_SIZE, op_screen_size_ui_stub, "speaker head size");
+    patched += patch_run_with_call6(SPEAKER_X, speaker_x_code, op_speaker_x_stub, "speaker head x");
+    total += 2;
     total += 7;
 
     for (unsigned i = 0; i < sizeof minimap_quad_sites / sizeof *minimap_quad_sites; i++, total++)
