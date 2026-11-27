@@ -31,6 +31,8 @@ int op_patch_jump(DWORD addr, const void *expect, int expect_len, const void *ta
 
 /* The screen size as the game knows it. */
 void op_screen_size(int *width, int *height);
+/* The 3D view should widen now (the battlefield; not menus or cutscenes). */
+int op_view_widens(void);
 
 void op_resolution_install(void);
 void op_view_install(void);

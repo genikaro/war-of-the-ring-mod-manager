@@ -10,7 +10,8 @@
  *     tan(fov' / 2) = tan(fov / 2) * (screen aspect) / (4/3)
  *
  * The projection setter (0x5A9550) derives the culling frustum from the same values, so what
- * is drawn and what is culled stay in step.
+ * is drawn and what is culled stay in step. On the battlefield only: the main menu's 3D scene
+ * and the cutscenes keep the game's framing.
  */
 #include "one_patch.h"
 
@@ -31,8 +32,13 @@ static float x87_atan(float x)
     return r;
 }
 
-float __cdecl op_camera_fov(float fov)
+float __cdecl op_camera_fov(float fov, BYTE *camera)
 {
+    /* Not the main menu's scene or the cutscenes: they were framed for 4:3, and widening them
+     * shows the empty space around their sets. */
+    (void)camera;
+    if (!op_view_widens())
+        return fov;
     int w = 0, h = 0;
     op_screen_size(&w, &h);
     if (h <= 0 || w * 3 <= h * 4)
@@ -58,9 +64,10 @@ __asm__(
     "    push eax\n"
     "    push ecx\n"
     "    push edx\n"
+    "    push esi\n"                                   /* the camera */
     "    push dword ptr ds:[0xB4D200]\n"
     "    call _op_camera_fov\n"
-    "    add esp, 4\n"
+    "    add esp, 8\n"
     "    pop edx\n"
     "    pop ecx\n"
     "    pop eax\n"

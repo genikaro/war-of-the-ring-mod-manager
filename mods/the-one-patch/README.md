@@ -14,19 +14,24 @@ stretched.
 
 **A wide screen shows more of the battlefield (Hor+).** The game keeps a fixed horizontal
 field of view, so a 16:9 screen used to see the same width as 4:3 and less height. The patch
-widens the main camera instead: the vertical view is the 4:3 one and the sides show more
-(60° → 75° horizontally at 16:9).
+widens the camera on the battlefield instead: the vertical view is the 4:3 one and the sides
+show more (60° → 75° horizontally at 16:9). The main menu's 3D scene and cutscenes keep the
+game's framing, which fills the screen without showing the empty space around their sets.
 
 **Menus and the HUD keep their 4:3 shape.** The interface is laid out in normalized
 coordinates for a 4:3 screen and was stretched to the width of a wide screen. With the patch it
 is drawn at its true proportions in a 4:3 area centered on the screen: menus get dark bars at
 the sides, and in game the console sits in the middle of the bottom edge while the world fills
 the whole screen. Clicks, the mouse cursor, text, word wrap and the minimap's markers follow
-the same layout. Two parts follow the screen instead:
+the same layout, and labels shrink to fit their boxes as the game intends (it measured them
+against the full screen width, so long Russian labels spilled out). Some parts follow the
+screen instead:
 
 - the **dimming behind in-game menus** (Esc, objectives) covers the whole screen;
+- the **cinematic bars** of cutscenes span the whole width; the speakers' frames stay in the
+  4:3 area, with their animated 3D heads drawn inside them;
 - the **hero portraits** stay at the right edge and the **messages** at the top-left corner,
-  the same distance from the screen's edge as at 4:3.
+  the same distance from the screen's edge as at 4:3; the portraits can be clicked there.
 
 ## Settings
 
@@ -38,7 +43,7 @@ the same layout. Two parts follow the screen instead:
 | `[Display] Width`, `Height` | `0` | Render resolution in pixels; `0` uses the desktop's. |
 | `[Display] WidenView` | `1` | `1` shows more to the sides on a wide screen (Hor+); `0` keeps the game's view. |
 | `[Interface] Keep4x3` | `1` | `1` keeps menus and the HUD 4:3 and centered; `0` stretches them as the game does. |
-| `[Debug] LogScreens` | `0` | `1` logs every screen as it opens, by its Screens table index. |
+| `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
 
 `TheOnePatch.log` is written next to the DLL on every start: the settings, the resolution, the
 camera's field of view and how many patch sites were applied.
@@ -53,13 +58,9 @@ campaign map and its first mission (hero portrait, messages, mission cinematic).
 
 ## Known issues and next steps
 
-- **Long Russian texts overflow their boxes**: button labels like "Кампания Света", and message
-  lines, which are cut at the right of the messages panel. The boxes now have their designed 4:3
-  width and the fonts scale with the screen's height, so the text is as long as at a true 4:3
-  resolution.
-- **Cinematic bars** (the parchment strips during mission cinematics) still end at the 4:3 area.
-- **Clicking a hero portrait** did nothing in the mission tried, at the portrait's new or old
-  place, so it is not known yet whether portrait clicks work.
+- **The loading screen's flame** has not been fixed: where it is wrong is not pinned down yet.
+- **Message lines** cut at the right of the messages panel were not rechecked after the label
+  fix.
 - **Not checked yet:** save/load menus, campaign briefings, victory/defeat screens, chat, and the
   Evil side's campaign. Anything still drawn the stretched way will show up there first.
 - The in-game resolution list now has one entry, the configured size.
@@ -83,7 +84,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 
 | Address | What it is | Patch |
 | --- | --- | --- |
-| `0x557212` | Main camera: field of view (`0xB4D200`, horizontal, radians) and aspect → projection (`0x5A9274`) and culling frustum (`0x5A9550`) | The field of view it loads at `0x557287` is widened so the vertical view is the 4:3 one |
+| `0x557212` | Main camera: field of view (`0xB4D200`, horizontal, radians) and aspect → projection (`0x5A9274`) and culling frustum (`0x5A9550`) | The field of view it loads at `0x557287` is widened so the vertical view is the 4:3 one, while the console screen is shown (its instance's byte `+0x31`) |
 
 **Interface** (`src/interface.c`). `GET_RENDER_SIZE` (`0x5A6453`, `ecx` = &width, `eax` =
 &height) answers the screen size to everything. The patched sites lay the interface out in a
@@ -95,18 +96,27 @@ site is checked against the bytes the game has there first. Addresses are for `R
 | `0x5D2880`, `0x5D0E97` | Lays out a text line: left edge = width × anchor (`+0x2C`), aligned; then places each glyph |
 | `0x5D183F` | A text box's clip rectangle |
 | `0x5D2189`, `0x5D200E`, `0x5D230F`, `0x5D2489`, `0x5D0AE9` | Text measuring for word wrap and the caret |
+| `0x5D1C2B` | Builds a text; its normalized width (`+0x20`), which the game checks against the label's box to shrink the font, is pixels / width |
 | `0x5C546D` … `0x5C5A70` (10) | Interface mouse handlers: pointer pixel → normalized |
 | `0x46C6ED`, `0x46C73F`, `0x46C90A` | The game's pointer helpers: "is the pointer over the HUD", minimap clicks |
 | `0x496D3A`, `0x5DA78F` | The icon that follows the pointer, and the cursor |
 | `0x4B7C86`, `0x4B70D7` calls in `0x498A83`, `0x498DBD`, `0x49AA49`, `0x499A76`; the vertices in `0x499D8D` | Minimap markers, alerts and the camera frame, remapped from stretched pixels into the interface area |
 | `0x47220C` | The messages panel's pixel size, for scrolling by whole pixels |
+| `0x5EF291` call in `0x5C99DD` | A 3D model's viewport in a screen: screen width × normalized x, remapped into the interface area when drawn on the screen |
+| `0x555CE1` | A cutscene speaker's 3D head: viewport = screen size × its frame's normalized rectangle |
 
 **Screens at the edges.** Screens open through `0x5C8D2F` (Screens table index on the stack);
 every widget starts in `0x5CE8B9` with its normalized rectangle at `+0x50`…`+0x68`, and each
 update re-reads its position from the layout's animation track (`0x5DBE63`, called from the
-widget update `0x5CE9FF`). Widgets created while `SCREEN_GAME_CONSOLE_HERO_PORTRAITS` (12) or
-`SCREEN_GAME_CONSOLE_MESSAGES` (60) opens are remembered with their side, and their tracked x
-is moved by half the spare width, so their quads, texts and hit test all follow.
+widget update `0x5CE9FF`; the size from `0x5DBF25` right after). Widgets created while
+`SCREEN_GAME_CONSOLE_HERO_PORTRAITS` (12) or `SCREEN_GAME_CONSOLE_MESSAGES` (60) opens are
+remembered with their side, and their tracked x is moved by half the spare width, so their
+quads and texts follow. For `SCREEN_CINEMATIC_BARS` (57), widgets starting at the left edge
+move left and grow by the spare width, so the bars span the screen; the others stay put. A
+screen's own hit test
+(`0x5CA0FB`) checks the pointer against rectangles made when it opened (a list at `+0x2C0`);
+for screens 12 and 60 the point moves back by the same shift first, so clicks reach the moved
+widgets.
 
 Left to the game's own math, which is right for a full screen: the 3D world and what is drawn
 in it (selection circles, the selection box). Health bars have not been looked at yet.
