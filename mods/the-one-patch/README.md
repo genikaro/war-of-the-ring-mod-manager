@@ -92,6 +92,9 @@ menus, at 1920×1080 and 1440×1080.
 - **Keys:** not yet checked by pressing them in a match, or by changing one in the game's own
   key screen and seeing it written back to `Hotkeys.ini`. Next: the keys on the HUD's buttons
   and tooltips, then grid keys ([HOTKEYS.md](HOTKEYS.md)).
+- **House of Lore's research keys don't work, with or without the patch:** the game never
+  registers them, although its key table and key screen list them. A fix is planned
+  ([HOTKEYS.md](HOTKEYS.md), "What phase 2 builds on").
 - Only one executable has been tried. Another build of `Rings.exe` may have different code at
   the patched addresses; the patch then skips those sites and says so in the log.
 

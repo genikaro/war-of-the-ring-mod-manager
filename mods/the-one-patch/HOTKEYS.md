@@ -1,7 +1,9 @@
 # Hotkeys: design
 
 **Status: phase 1 is built** (The One Patch 0.4.0): the key editor in the mod manager,
-`Hotkeys.ini`, and the DLL that applies it. Phases 2 and 3 are proposals. The addresses are for
+`Hotkeys.ini`, and the DLL that applies it. For phase 2 the code that ties keys to buttons and
+fills tooltips is found (see "What phase 2 builds on"), and a game bug with it: House of Lore's
+keys were never registered. Nothing of phases 2 and 3 is built yet. The addresses are for
 the Russian `Rings.exe` 1.01.0011; the database facts are from the same install's
 `Database\Hotkeys.lqr`.
 
@@ -251,21 +253,73 @@ also be clearer than the game's. The DLL needs only the ids and names, which
 
 The main reverse-engineering work.
 
-- **Tooltips** get the key after the title, for example «Охрана · G». This needs the tooltip
-  code that fills the title, which must know the hotkey id of the button it describes.
+- **Tooltips** get the key after the title, for example «Охрана · G».
 - **A letter in the corner** of each button that has a key: the 12 action slots, the hero
   ability buttons, the Fate powers button and the idle worker button. Hero portraits show `F5`–
   `F9`. A setting turns the letters off (`[Interface] ShowKeys`).
-- **Which button has which key.** First choice: follow each registration (`0x5FBB60`, called
-  from `0x468EBF`–`0x46C3FA` with a callback) to the button whose click calls the same code.
-  Fallback: a table in the mod, building + slot → hotkey id, written from the names
-  (`HOTKEY_BARRACKS_BUILD_SWORDSMEN` is the Swordsman button in the Barracks) and checked in
-  game, building by building.
+- **Which button has which key**: by what the button trains or researches (below). The few
+  keys that are orders rather than units or research (Guard, Patrol, Upgrade…) need a short
+  table of their own.
 - **Drawing.** The letters use the game's own font, made and placed by the text code that
   `src/interface.c` already patches, so they scale with the interface and stay in the 4:3 area.
 
 **Done when** every button with a key shows it, in both places, on both sides, and the letter
 changes when the key is changed.
+
+### What phase 2 builds on
+
+Found in the code, not yet tried in the game.
+
+**Keys are registered per selection.** `0x46886C` registers every key into a set of input
+contexts, one per kind of selection: common sets (`0x46963E`, `0x468D86`, `0x468E1C`,
+`0x469165`, `0x469CDB` and others), then one function per kind:
+
+| Function | Keys it registers |
+| --- | --- |
+| `0x46A6B1` | Unit orders and hero abilities |
+| `0x469768`, `0x469A37` | Light workers' and Dark slaves' build menus (with Harvest, Kill unit) |
+| `0x46A4C1`, `0x46A5B4` | Light and Dark Fate powers |
+| `0x46C066`, `0x46C192`, `0x46C2BE` | Citadel, Forge, Wilderness Outpost |
+| `0x46B75E`, `0x46B7FD`, `0x46B9F0` | Goblin Hovel; Orc Mound and Beast Lair; Fortress of Mordor |
+| `0x46BAEB`, `0x46BC46`, `0x46BDA1` | Dark Arsenal, Black Vault, Breeding Pit |
+
+Each registration is `0x5FBB60(context, layer, key, enabled, modifiers, callback)`, with the
+key, modifiers and enabled flag read from the live table (`0x46733F`, `0x46734E`, `0x46735D`,
+each `ecx` = table, slot id on the stack).
+
+**A key's callback says which button it presses.** Every training and summoning key's
+callback is `push unit; call 0x467886`, and every research key's is
+`push technique; call 0x4679D6`, with an id of `Units.lqr` or `Techniques.lqr`. For example
+the Barracks' Swordsman key passes 7 (`UNIT_G_GONDOR_SWORDSMAN`), Aragorn's 0x10
+(`UNIT_G_HERO_ARAGORN`), and the Forge's attack upgrade 1 (`TECHNIQUE_IRON_BLADES`). So the button
+that trains unit X or researches technique Y has the key whose callback passes X or Y, and the
+mod can build that table from the code alone. The other keys' callbacks are their own small
+functions (Guard `0x465F6B`, Patrol `0x46709D`, a hero ability `0x466DCE`…).
+
+**House of Lore's research keys never worked.** No function above registers
+`HOTKEY_HOUSE_OF_LORE_BUILD_*` (Strength of Nature, Nature's Protection, Bear Form, Tree Form,
+Negate Magic, Light of Lothlórien), although the table gives them `Q W E R A S`. Of the other
+198 keys a player can change, all are registered here except the camera keys, Pause, the music
+tracks, Go to the last event and Tower attack range; those are probably read elsewhere by
+their slot (not checked). A fix would add a House of Lore set with callbacks calling
+`0x4679D6` with its techniques (`TECHNIQUE_STRENGTH_OF_NATURE` 0x1C, `TECHNIQUE_TREEFORM`
+0x34, `TECHNIQUE_BEAR_FORM` 0x43, `TECHNIQUE_NEGATE_MAGIC` 0, `TECHNIQUE_LIGHT_OF_LOTHLORIEN`
+0x0E; the armour upgrade is one of `TECHNIQUE_NATURES_SHIELD` / `_PROTECTION` / `_DEFENSE`,
+0x1D–0x1F, to check), once it is known which context a selected House of Lore uses.
+
+**Tooltips.** The tooltip screen (vtable `0x7217D0`) keeps two tooltips, at `+0x2E8` (left)
+and `+0x390` (right). `0x4AA1F7` collects each one's widgets (title text at `+0x44`, subtitle
+`+0x4C`, requirements `+0x88`, …). The fill functions (`0x4AA529`–`0x4AC019`, one per kind of
+thing under the pointer) set the title with `0x5B6CAA` (`ecx` = text id, `esi` = widget). A
+research's title is its `InterfaceTextIDName` in `Techniques.lqr`, and units have the same, so
+a hook on `0x5B6CAA` for the two title widgets can look the text id up in a table (title text
+id → hotkey slot) and append the key from the live table.
+
+**Testing it needs someone at the game.** The game draws nothing while its window is in the
+background, so a test can't watch the HUD while someone works on the other screen. The game
+also takes `-map <name>` and `-replay <file>` on its command line (`0x401DE0`); `-map
+MP02_Bilbos_Bluffs` did not visibly start a match in a background window, which is worth trying
+again with the window in front.
 
 ## Phase 3: grid keys and more
 
@@ -328,6 +382,9 @@ as the other patches do.
 | `0x47121E`–`0x4714C7` | The key screen's handler (gets screen 16 through `0x48C0AF`; the current profile is `0x55F965(0, 1) + 0x4E0`) |
 | `0x48C5A8` | Conflict check: the conflicting id, or −1 |
 | `0x46D6FE` | The "take this key?" dialog; its yes / no callbacks are `0x4713E3` / `0x4713F5` |
+| `0x46886C` | Registers every key into its input contexts; the per-selection functions are listed under "What phase 2 builds on" |
+| `0x467886`, `0x4679D6` | Train or summon a unit (`Units.lqr` id), research a technique (`Techniques.lqr` id): what the building keys' callbacks call |
+| `0x4AA1F7`, `0x5B6CAA` | A tooltip's widgets (title text at `+0x44`); set a widget's text by text id (`ecx`), as the tooltip fill functions do for titles |
 | `0x55EB9C`, `0x55E8A9`, `0x4022A0`, `0x55EA28` | The calls phase 1 hooks (`src/hotkeys.c`): load a profile's keys, defaults for a new profile, defaults for the live table at start, save a profile's keys |
 
 To list the table again, from the Reforged repository's `tools`:
