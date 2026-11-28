@@ -50,8 +50,14 @@ and offers to swap, take the key or keep both; keys that already clash are shown
 including five clashes in the game's own defaults. **Hero abilities on Q W E R** is one click,
 with the keys it displaces moved to free ones, and **The game's keys** resets everything. A
 cheat sheet page lists every key to print. The keys are saved in `Hotkeys.ini` and apply to
-every profile; without that file each profile keeps its own keys, as without the patch. The
-plan for showing keys on the HUD and grid keys is in [HOTKEYS.md](HOTKEYS.md).
+every profile; without that file each profile keeps its own keys, as without the patch. A
+change made in the game's own key screen is written back to `Hotkeys.ini`.
+
+**Tooltips say which key presses the button.** The title of a button's tooltip ends with its
+key, for example «Гондорский мечник (F1)» or «Патрулирование (T)»: units to train or summon,
+research at every level, the order buttons and the workers' build menus. The key is the one in
+use, so it follows a change in the editor. The letters on the buttons themselves, and grid keys,
+are planned in [HOTKEYS.md](HOTKEYS.md).
 
 ## Settings
 
@@ -63,6 +69,7 @@ plan for showing keys on the HUD and grid keys is in [HOTKEYS.md](HOTKEYS.md).
 | `[Display] Width`, `Height` | `0` | Render resolution in pixels; `0` uses the desktop's. |
 | `[Display] WidenView` | `1` | `1` shows more to the sides on a wide screen (Hor+); `0` keeps the game's view. |
 | `[Interface] Keep4x3` | `1` | `1` keeps menus and the HUD 4:3 and centered; `0` stretches them as the game does. |
+| `[Interface] ShowKeys` | `1` | `1` ends a button's tooltip title with its key; `0` leaves the titles as the game writes them. Not in the Settings window yet. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
 
 `Hotkeys.ini`, also next to the DLL, is written by the key editor and by the patch when the
@@ -84,17 +91,19 @@ campaign map and its first mission (hero portrait, messages and their line wrapp
 cinematic). The loading screen's flames on the first load and on a skirmish started from the
 menus, at 1920×1080 and 1440×1080.
 
+Keys, at 1920×1080: keys from `Hotkeys.ini` in the game's own key screen; a key changed there
+written back to `Hotkeys.ini` on **OK**; a moved key (the tech tree on `K`) working in a Light
+skirmish; tooltip titles with keys on the Citadel's buttons and a worker's orders.
+
 ## Known issues and next steps
 
 - **Not checked yet:** save/load menus, campaign briefings, victory/defeat screens, chat, and the
   Evil side's campaign. Anything still drawn the stretched way will show up there first.
 - The in-game resolution list now has one entry, the configured size.
-- **Keys:** not yet checked by pressing them in a match, or by changing one in the game's own
-  key screen and seeing it written back to `Hotkeys.ini`. Next: the keys on the HUD's buttons
-  and tooltips, then grid keys ([HOTKEYS.md](HOTKEYS.md)).
-- **House of Lore's research keys don't work, with or without the patch:** the game never
-  registers them, although its key table and key screen list them. A fix is planned
-  ([HOTKEYS.md](HOTKEYS.md), "What phase 2 builds on").
+- **Keys:** tooltips are checked on the Light side only (the Citadel, heroes, a worker's
+  orders). Next: the letters on the buttons, then grid keys ([HOTKEYS.md](HOTKEYS.md)).
+- **No windowed mode.** The game never reads `Fullscreen` in `Rings.ini`: it always runs
+  exclusive fullscreen on the main screen.
 - Only one executable has been tried. Another build of `Rings.exe` may have different code at
   the patched addresses; the patch then skips those sites and says so in the log.
 
@@ -179,3 +188,11 @@ patch sets every key, from the file or the game's defaults, each time the game f
 The defaults the patch compares against come from calling `0x467401` on a table of its own.
 When a profile becomes active the game copies its table into the live one and registers every
 key again (`0x413271`, `0x46886C`), so the keys from the file are the ones that work.
+
+**Tooltip keys** (`src/tooltips.c`). The tooltip fill functions set a title with `0x5B6CAA`
+(`ecx` = text id, `esi` = the title widget); the ten calls that do it for the two tooltips'
+titles (`0x4AAB86` … `0x4ABA76`) go through the patch. When the text id is in
+`src/hotkey_titles.h` (made from the game's database and its key registrations), the patch
+takes the resolved title from the widget's string at `+0x1D8`, adds the key from the live table
+(`0xB51454`), sets it with `0x5B6E8B` and puts the text id back at `+0x184`, so the game leaves
+the title alone while the pointer stays on the same button.

@@ -1,9 +1,9 @@
 # Hotkeys: design
 
-**Status: phase 1 is built** (The One Patch 0.4.0): the key editor in the mod manager,
-`Hotkeys.ini`, and the DLL that applies it. For phase 2 the code that ties keys to buttons and
-fills tooltips is found (see "What phase 2 builds on"), and a game bug with it: House of Lore's
-keys were never registered. Nothing of phases 2 and 3 is built yet. The addresses are for
+**Status: phase 1 is built and checked in the game** (The One Patch 0.4.0): the key editor in
+the mod manager, `Hotkeys.ini`, and the DLL that applies it. **Phase 2 is half built** (0.5.0):
+tooltips show the key after the name; the letters on the buttons are not done. Phase 3 is a
+proposal. The addresses are for
 the Russian `Rings.exe` 1.01.0011; the database facts are from the same install's
 `Database\Hotkeys.lqr`.
 
@@ -241,11 +241,12 @@ also be clearer than the game's. The DLL needs only the ids and names, which
 
 **Done when:**
 
-- [x] a key changed in the Mod Manager reaches the game: checked by reading the live key table
-  from the running game's memory after saving the Q W E R preset plus a changed key;
-- [ ] it shows in the game's key screen and works in a skirmish (needs someone at the game);
-- [ ] a key changed in the game's key screen is in `Hotkeys.ini` afterwards. The game did not
-  save the profile when it was simply closed, so this needs a change made in its key screen;
+- [x] a key changed in the Mod Manager reaches the game: the live key table read from the
+  running game's memory after saving the Q W E R preset plus a changed key;
+- [x] it shows in the game's key screen (Guard `J`, Garrison none, hero abilities `Q W E R`) and
+  works in a skirmish (the tech tree, moved from `Alt+H` to `K`, opened on `K`);
+- [x] a key changed in the game's key screen is in `Hotkeys.ini` afterwards: **OK** there saves
+  the profile at once, and the patch wrote `GUARD=Y` back. (Closing the game saves nothing.)
 - [x] a preset applies, and **The game's keys** gives the defaults;
 - [x] without `Hotkeys.ini` the game's keys are what they would be without the mod.
 
@@ -253,7 +254,9 @@ also be clearer than the game's. The DLL needs only the ids and names, which
 
 The main reverse-engineering work.
 
-- **Tooltips** get the key after the title, for example «Охрана · G».
+- **Tooltips** get the key after the title in brackets, for example «Патрулирование (T)»
+  (built, `src/tooltips.c`, `[Interface] ShowKeys`). Brackets rather than a middle dot, which
+  the game's font may not have.
 - **A letter in the corner** of each button that has a key: the 12 action slots, the hero
   ability buttons, the Fate powers button and the idle worker button. Hero portraits show `F5`–
   `F9`. A setting turns the letters off (`[Interface] ShowKeys`).
@@ -264,11 +267,14 @@ The main reverse-engineering work.
   `src/interface.c` already patches, so they scale with the interface and stay in the 4:3 area.
 
 **Done when** every button with a key shows it, in both places, on both sides, and the letter
-changes when the key is changed.
+changes when the key is changed. The tooltip half is checked in a Light skirmish: the Citadel's
+worker «Работник-человек (F1)», heroes «Фродо Бэггинс (F)» and «Гимли (G)», a worker's orders
+«Удержание позиций (H)», «Охрана (Y)», «Патрулирование (T)», «Сбор ресурсов (Z)»; Force attack,
+which has no key, shows none. The Dark side and research buttons are not checked yet.
 
 ### What phase 2 builds on
 
-Found in the code, not yet tried in the game.
+Found in the code; the tooltip part is now built on it.
 
 **Keys are registered per selection.** `0x46886C` registers every key into a set of input
 contexts, one per kind of selection: common sets (`0x46963E`, `0x468D86`, `0x468E1C`,
@@ -282,6 +288,8 @@ contexts, one per kind of selection: common sets (`0x46963E`, `0x468D86`, `0x468
 | `0x46C066`, `0x46C192`, `0x46C2BE` | Citadel, Forge, Wilderness Outpost |
 | `0x46B75E`, `0x46B7FD`, `0x46B9F0` | Goblin Hovel; Orc Mound and Beast Lair; Fortress of Mordor |
 | `0x46BAEB`, `0x46BC46`, `0x46BDA1` | Dark Arsenal, Black Vault, Breeding Pit |
+| `0x46B6EA`, `0x46B89C`, `0x46B90C`, `0x46B980` | Barracks, Beast Lair, Shadow Lair, Troll Den |
+| `0x46BECD`, `0x46BF41`, `0x46BF7E`, `0x46BFF2`, `0x46C3EA` | Dwarf Hall, Ranger Post, Elven Sanctuary, Nature's Haven, House of Lore |
 
 Each registration is `0x5FBB60(context, layer, key, enabled, modifiers, callback)`, with the
 key, modifiers and enabled flag read from the live table (`0x46733F`, `0x46734E`, `0x46735D`,
@@ -296,24 +304,37 @@ that trains unit X or researches technique Y has the key whose callback passes X
 mod can build that table from the code alone. The other keys' callbacks are their own small
 functions (Guard `0x465F6B`, Patrol `0x46709D`, a hero ability `0x466DCE`…).
 
-**House of Lore's research keys never worked.** No function above registers
-`HOTKEY_HOUSE_OF_LORE_BUILD_*` (Strength of Nature, Nature's Protection, Bear Form, Tree Form,
-Negate Magic, Light of Lothlórien), although the table gives them `Q W E R A S`. Of the other
-198 keys a player can change, all are registered here except the camera keys, Pause, the music
-tracks, Go to the last event and Tower attack range; those are probably read elsewhere by
-their slot (not checked). A fix would add a House of Lore set with callbacks calling
-`0x4679D6` with its techniques (`TECHNIQUE_STRENGTH_OF_NATURE` 0x1C, `TECHNIQUE_TREEFORM`
-0x34, `TECHNIQUE_BEAR_FORM` 0x43, `TECHNIQUE_NEGATE_MAGIC` 0, `TECHNIQUE_LIGHT_OF_LOTHLORIEN`
-0x0E; the armour upgrade is one of `TECHNIQUE_NATURES_SHIELD` / `_PROTECTION` / `_DEFENSE`,
-0x1D–0x1F, to check), once it is known which context a selected House of Lore uses.
+**Every key a player can change is registered here**, apart from the camera keys, Pause, the
+music tracks, Go to the last event and Tower attack range, which the game probably reads
+elsewhere by their slot (not checked). An earlier version of this page said House of Lore's
+research keys were never registered; they are, by `0x46C3EA`, which the first scan of the
+registration code stopped just short of.
 
 **Tooltips.** The tooltip screen (vtable `0x7217D0`) keeps two tooltips, at `+0x2E8` (left)
 and `+0x390` (right). `0x4AA1F7` collects each one's widgets (title text at `+0x44`, subtitle
 `+0x4C`, requirements `+0x88`, …). The fill functions (`0x4AA529`–`0x4AC019`, one per kind of
-thing under the pointer) set the title with `0x5B6CAA` (`ecx` = text id, `esi` = widget). A
-research's title is its `InterfaceTextIDName` in `Techniques.lqr`, and units have the same, so
-a hook on `0x5B6CAA` for the two title widgets can look the text id up in a table (title text
-id → hotkey slot) and append the key from the live table.
+thing under the pointer) set the title with `0x5B6CAA` (`ecx` = text id of the GameConsole
+table, `esi` = widget). That resolves the id (`0x597564`, text table, id, string) into the
+widget's own string at `+0x1D8` (UTF-16: capacity, buffer, length in characters) and keeps the
+id at `+0x184`; `0x5B6E8B` sets a widget's text from any such string. A title's id comes from
+`InterfaceTextIDs.lqr`: a unit's `InterfaceTextIDUnitName`, a technique's `InterfaceTextIDName`,
+a building's `InterfaceTextIDName`, or an order button's own record
+(`INTERFACE_TEXT_ID_ACTION_PANEL_UNITS_GUARD_MODE` …).
+
+`src/hotkey_titles.h` maps 134 title ids to hotkey slots: every key whose callback trains,
+summons or researches (each level of a research chain, which share a key), the order buttons,
+and the workers' build menus by building name. After a title is set the patch appends the
+live table's key and keeps the id, so the game skips the title while the same thing stays
+under the pointer.
+
+**Testing it needs someone at the game, on the main screen.** The game never reads its
+`Fullscreen` setting (the setting object at `0x80F504` is only made and destroyed), so it
+always runs exclusive fullscreen on the main screen, switching it to the game's resolution;
+test at the desktop's resolution. It reads the absolute Windows cursor, minimizes when it loses
+focus, and draws nothing while in the background; ordinary screen captures of it are black.
+Its screenshot key only sets a flag (`0x80E5A4`) that the next frame acts on, which also works
+from outside while a screen eats the key. The game takes `-map <name>` and `-replay <file>` on
+its command line (`0x401DE0`), not yet tried in front.
 
 **Testing it needs someone at the game.** The game draws nothing while its window is in the
 background, so a test can't watch the HUD while someone works on the other screen. The game
@@ -327,9 +348,9 @@ again with the window in front.
   whatever is selected. That replaces about 95 keys: each building's training, research and
   summoning keys and the worker build keys. It is one setting (`[Keys] Grid=1`) and a preset.
   It works on any layout, because scan codes are positions, and the letters from phase 2 make
-  it learnable at a glance. Two things to settle first: the slots' layout (4 × 3 or another
-  shape), and new keys for `A` and `S`, which are held while clicking and would clash with the
-  grid's middle row.
+  it learnable at a glance. The action panel is 4 columns × 3 rows (seen in game). One thing
+  to settle first: new keys for `A` and `S`, which are held while clicking and would clash with
+  the grid's middle row.
 - **A second key for any action**, registered with the same callback.
 - **Mouse buttons 4 and 5**, which `DIKeys` does not have.
 - **Finer conflict rules.** Hero abilities could share keys with worker build menus. Before
@@ -358,10 +379,10 @@ again with the window in front.
   changes without restarting the game.
 - Is the conflict check at `0x48C5A8` the only one? Does it read `FriendGroups` one way or both
   ways, and does it really stop at the first conflict (the Goblin Hovel case)?
-- Does **OK** in the game's key screen write the profile at once, or only at the next profile
-  save? That decides when the DLL sees the change. Closing the game does not save the profile.
 - When two live registrations share a key, which one fires?
-- The action slots' layout: 4 × 3, 3 × 4, or another.
+
+Answered in the game: **OK** in the key screen saves the profile at once (closing the game
+saves nothing), and the action panel is 4 × 3.
 
 ## Rings.exe addresses
 
@@ -385,6 +406,8 @@ as the other patches do.
 | `0x46886C` | Registers every key into its input contexts; the per-selection functions are listed under "What phase 2 builds on" |
 | `0x467886`, `0x4679D6` | Train or summon a unit (`Units.lqr` id), research a technique (`Techniques.lqr` id): what the building keys' callbacks call |
 | `0x4AA1F7`, `0x5B6CAA` | A tooltip's widgets (title text at `+0x44`); set a widget's text by text id (`ecx`), as the tooltip fill functions do for titles |
+| `0x4AAB86`, `0x4AAC7A`, `0x4AB09C`, `0x4AB1A0`, `0x4AB2CA`, `0x4AB36B`, `0x4AB40E`, `0x4AB6DC`, `0x4AB75E`, `0x4ABA76` | The calls that set a tooltip's title, which phase 2 hooks (`src/tooltips.c`) |
+| `0x5B6E8B`, `0x597564` | Set a widget's text from a string (`esi` = widget); a text table's string for an id |
 | `0x55EB9C`, `0x55E8A9`, `0x4022A0`, `0x55EA28` | The calls phase 1 hooks (`src/hotkeys.c`): load a profile's keys, defaults for a new profile, defaults for the live table at start, save a profile's keys |
 
 To list the table again, from the Reforged repository's `tools`:

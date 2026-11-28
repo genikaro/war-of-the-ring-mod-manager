@@ -16,6 +16,7 @@ typedef struct {
     int widen_view;         /* [Display] WidenView: Hor+, a wide screen shows more to the sides */
     int interface_4x3;      /* [Interface] Keep4x3: draw menus and the HUD in a centered 4:3 area */
     int log_screens;        /* [Debug] LogScreens: log each screen as it opens (Screens table index) */
+    int show_keys;          /* [Interface] ShowKeys: the key in tooltip titles */
 } OpConfig;
 
 extern OpConfig op_config;
@@ -43,3 +44,4 @@ void op_view_install(void);
 void op_interface_install(void);
 void op_effects_install(void);
 void op_hotkeys_install(void);
+void op_tooltips_install(void);
