@@ -41,7 +41,8 @@ next to it; nothing in the game folder is changed.
 | --- | --- |
 | `launcher/` | `ModManager.exe`: the window players use. |
 | `loader/` | `launch.c`, which starts the game with mods, and `loader.exe`, the same from the command line. |
-| `mods/<mod>/` | One folder per mod: `mod.json`, its settings `.ini`, `src/`, `README.md`. |
+| `mods/<mod>/` | One folder per mod: `mod.json`, its settings `.ini`, `src/`, `README.md`, `CHANGELOG.md`. |
+| `docs/` | The mod manager's [changelog](docs/CHANGELOG.md) and the [plans](docs/FEATURES.md) of features before they are built. |
 | `tools/` | Import definitions for the Windows DLLs the binaries call, a tiny C runtime, DirectInput key names (`dik.h`) and `hotkey-names.ps1`. |
 | `build.ps1`, `run.ps1` | Build everything into `build/`; build and start the game with The One Patch. |
 
