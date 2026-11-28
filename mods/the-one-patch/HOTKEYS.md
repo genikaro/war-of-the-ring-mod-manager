@@ -321,6 +321,25 @@ id at `+0x184`; `0x5B6E8B` sets a widget's text from any such string. A title's 
 a building's `InterfaceTextIDName`, or an order button's own record
 (`INTERFACE_TEXT_ID_ACTION_PANEL_UNITS_GUARD_MODE` …).
 
+**Letters on the buttons: not found yet.** What is known about the action panel:
+
+- Its 12 slots are button widgets (vtable `0x727130`) with control ids `0x23`–`0x2E` at
+  `+0x44`; they sit in a row of 16 widget pointers (the 12 slots, then the 4 overlays
+  `0x7A0`–`0x7A3`). A slot's icon is a render node at `+0x178`; `0x5CE873` sets an icon by art
+  id (`edi`, kept at `+0x17C`), but the building panel's icons are set another way (`+0x17C`
+  stays `-1`). A slot does not store what it trains or researches.
+- The console hover function `0x4A8096` handles the production queue by walking the selected
+  building's queue (`+0xDA0`, items whose first dword is a unit id) and research in progress
+  (`0x4411D0` / `0x4411F7`), placing each with a runtime record (`0x66A7C0` unit, `0x66A800`
+  technique: `+0x20` / `+0x40` is the queue widget's index). After that it loops over 14 widgets
+  at `+0x604` with 12-byte descriptions at `+0xBB60` (type 0–4, id, extra), written by
+  `0x4A3E..` and `0x4A45B1..`; but the object found holding the slot row has no widgets at the
+  `+0x514`… fields that function reads, and its table does not describe the Citadel's buttons,
+  so the building panel's own fill code is still to be found.
+- Two traps for the search: capstone stops at the first byte it cannot decode unless
+  `skipdata` is on (whole-code scans silently miss most of the exe), and `0x46C3EA` lies past
+  `0x46C400`.
+
 `src/hotkey_titles.h` maps 134 title ids to hotkey slots: every key whose callback trains,
 summons or researches (each level of a research chain, which share a key), the order buttons,
 and the workers' build menus by building name. After a title is set the patch appends the
