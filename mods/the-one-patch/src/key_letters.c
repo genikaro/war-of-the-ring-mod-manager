@@ -19,6 +19,10 @@
  *   as the key USE_BATTLE_GEAR_N+1 does (both call 0x49D343 with N). The key buys an ability not
  *   bought yet, and uses a bought one only when its spell is clicked; so a passive ability gets a
  *   letter only until it is bought. The unit's own ability list says which spell is at each place.
+ * - Workers and other units have the same order buttons: slot 9 Hold ground, 10 Guard, 11 Patrol
+ *   (8 Force attack has no key), and workers slot 7 Harvest. With only workers selected, the
+ *   console's middle shows the build page: button 0x68 + i places entry i + 1 of the side's list
+ *   at BUILD_LISTS, whose building's BUILD_* key hotkey_buttons.h gives.
  *
  * Each frame, each slot with a key for what is selected shows it. Otherwise the slots get their
  * own font back (-1) with no text and no laid-out glyphs (W_GLYPHS, which are drawn even with no
@@ -53,6 +57,10 @@
 #define PANEL_TYPES 41
 #define PANEL_SLOTS 12
 #define FIRST_SLOT_CONTROL 0x23
+#define BUILD_LISTS 0xBC1468     /* the worker build pages: 16 {kind, Buildings id}, Light, then Dark at +0x80 */
+#define BUILD_BUTTONS 15
+#define FIRST_BUILD_CONTROL 0x68 /* button i builds entry i + 1 of its side's list (0x49C0C1) */
+#define CONSOLE_SIDE 0xB4F4      /* the console's side: 1 Light, 2 Dark */
 #define SELECTED_UNITS 0xB5064C  /* a list: first node at +0; a node is {next, ?, element} */
 #define CURRENT_UNIT_TYPE 0xB506D4 /* Units.lqr id of the type whose abilities the panel shows */
 #define UNIT_RECORD 0xD0         /* a unit's Units.lqr record; its first dword is the id */
@@ -80,6 +88,14 @@
 #define KEY_FATE_POWERS 56
 #define KEY_FIRST_ABILITY 87     /* USE_BATTLE_GEAR_1; 2-4 follow */
 #define ABILITY_SLOTS 4
+#define KEY_HARVEST 156
+#define KEY_HOLD_GROUND 91       /* GUARD 92 and PATROL 93 follow */
+
+/* The order buttons of workers and other units (0x49C0C1, 0x49C746, 0x49CB8B): slot 7 Harvest
+ * (workers only), 8 Force attack (no key), 9 Hold ground, 10 Guard, 11 Patrol. */
+#define ORDER_SLOT_HARVEST 7
+#define ORDER_SLOT_HOLD_GROUND 9
+#define ORDER_SLOTS_WITH_KEYS 3  /* Hold ground, Guard, Patrol */
 
 #define W_ID 0x44
 #define W_ALIGN_H 0x188
@@ -103,7 +119,7 @@ typedef struct {
     DWORD extra;
 } GameString;
 
-/* The buttons that get a letter: the 12 action slots, then the fixed ones. */
+/* The buttons that get a letter: the 12 action slots, the worker build page, then the fixed ones. */
 static const struct {
     unsigned short control, key;
 } fixed_buttons[] = {
@@ -111,7 +127,18 @@ static const struct {
     {0x06, KEY_FATE_POWERS},
 };
 #define FIXED_COUNT ((int)(sizeof fixed_buttons / sizeof fixed_buttons[0]))
-#define TARGET_COUNT (PANEL_SLOTS + FIXED_COUNT)
+#define FIRST_BUILD_TARGET PANEL_SLOTS
+#define FIRST_FIXED_TARGET (PANEL_SLOTS + BUILD_BUTTONS)
+#define TARGET_COUNT (FIRST_FIXED_TARGET + FIXED_COUNT)
+
+static int target_control(int target)
+{
+    if (target < FIRST_BUILD_TARGET)
+        return FIRST_SLOT_CONTROL + target;
+    if (target < FIRST_FIXED_TARGET)
+        return FIRST_BUILD_CONTROL + target - FIRST_BUILD_TARGET;
+    return fixed_buttons[target - FIRST_FIXED_TARGET].control;
+}
 
 typedef struct {
     BYTE *widget;
@@ -345,7 +372,7 @@ static void key_label(int key, char *label, int cap)
 }
 
 /* The selected building's panel: each slot's label, or 0 when no own building is selected. */
-static int building_labels(char labels[PANEL_SLOTS][32])
+static int building_labels(char labels[][32])
 {
     static DWORD logged_types[2];
     BYTE *building = *(BYTE **)SELECTED_BUILDING;
@@ -420,23 +447,63 @@ static int ability_has_key(BYTE *unit, int index)
     return 0;
 }
 
-/* Each action slot's label for what is selected; all empty when nothing has keys. */
-static void panel_labels(char labels[PANEL_SLOTS][32])
+/* Hold ground, Guard and Patrol, in slots 9-11 for workers and other units alike. */
+static void order_labels(char labels[][32])
+{
+    for (int i = 0; i < ORDER_SLOTS_WITH_KEYS; i++)
+        key_label(KEY_HOLD_GROUND + i, labels[ORDER_SLOT_HOLD_GROUND + i], 32);
+}
+
+/* Workers: their orders, and the build page of the console's side. */
+static void worker_labels(char labels[][32])
+{
+    static int logged_side;
+    BYTE **first = *(BYTE ***)SELECTED_UNITS;
+    BYTE *worker = first ? first[2] : NULL;
+    int side = *(int *)(*(BYTE **)CONSOLE + CONSOLE_SIDE);
+    if (!worker || *(int *)(worker + UNIT_OWNER) != *(int *)LOCAL_PLAYER || (side != 1 && side != 2))
+        return;
+    key_label(KEY_HARVEST, labels[ORDER_SLOT_HARVEST], 32);
+    order_labels(labels);
+
+    const int *list = (const int *)(BUILD_LISTS + (side == 2 ? 0x80 : 0));
+    for (int i = 0; i < BUILD_BUTTONS; i++) {
+        int kind = list[(i + 1) * 2], building = list[(i + 1) * 2 + 1];
+        if (kind != -1 && building >= 0 && building < BUILDING_KEY_COUNT)
+            key_label(building_keys[building], labels[FIRST_BUILD_TARGET + i], 32);
+    }
+    if (logged_side != side) {
+        logged_side = side;
+        char line[1000];
+        int n = wsprintfA(line, "key letters: %s build page:", side == 1 ? "Light" : "Dark");
+        for (int i = 0; i < BUILD_BUTTONS + 1; i++)
+            n += wsprintfA(line + n, " %d/%d=%s", list[i * 2], list[i * 2 + 1],
+                           i && labels[FIRST_BUILD_TARGET + i - 1][0] ? labels[FIRST_BUILD_TARGET + i - 1] : "-");
+        op_log("%s", line);
+    }
+}
+
+/* Each button's label for what is selected; all empty when nothing has keys. */
+static void panel_labels(char labels[][32])
 {
     static int logged_type = -1, logged_keys = -1;
     BYTE *unit;
     int keys = 0;
-    for (int i = 0; i < PANEL_SLOTS; i++)
+    for (int i = 0; i < FIRST_FIXED_TARGET; i++)
         labels[i][0] = 0;
     switch (op_selection_kind()) {
     case 1:
         building_labels(labels);
+        break;
+    case 2: /* only workers */
+        worker_labels(labels);
         break;
     case 3: /* one unit, not a worker */
     case 4: /* a mixed group: the abilities of the group's current unit type */
         unit = ability_unit();
         if (!unit)
             break;
+        order_labels(labels);
         for (int i = 0; i < ABILITY_SLOTS; i++)
             if (ability_has_key(unit, i)) {
                 key_label(KEY_FIRST_ABILITY + i, labels[i], 32);
@@ -527,7 +594,7 @@ static void find_targets(BYTE *screen)
 {
     int found = 0;
     for (int i = 0; i < TARGET_COUNT; i++) {
-        int control = i < PANEL_SLOTS ? FIRST_SLOT_CONTROL + i : fixed_buttons[i - PANEL_SLOTS].control;
+        int control = target_control(i);
         BYTE *widget = screen_widget(screen, control);
         if (widget && (D(widget, 0) != BUTTON_VTABLE || (int)D(widget, W_ID) != control)) {
             op_log("key letters: control %x is not a button (vtable %06x), skipped", control, D(widget, 0));
@@ -563,7 +630,7 @@ void __cdecl op_key_letters_frame(void)
     char labels[TARGET_COUNT][32];
     panel_labels(labels);
     for (int i = 0; i < FIXED_COUNT; i++)
-        key_label(fixed_buttons[i].key, labels[PANEL_SLOTS + i], 32);
+        key_label(fixed_buttons[i].key, labels[FIRST_FIXED_TARGET + i], 32);
     for (int i = 0; i < TARGET_COUNT; i++)
         show(&targets[i], labels[i]);
 }

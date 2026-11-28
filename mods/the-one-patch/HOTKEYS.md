@@ -4,8 +4,8 @@
 the mod manager, `Hotkeys.ini`, and the DLL that applies it. **Phase 2 is mostly built**:
 tooltips show the key after the name (0.5.0, checked in game); letters on the building panels'
 buttons and on ability buttons (0.6.0) are checked in game; keys in ability tooltips are built
-but not checked on their own; letters on unit orders and worker build pages are not done.
-Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
+but not checked on their own; letters on unit and worker orders and on the worker build page
+(0.7.0) are checked on the Light side. Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
 facts are from the same install's `Database\Hotkeys.lqr`.
 
 The game's hotkeys have three problems:
@@ -260,7 +260,8 @@ The main reverse-engineering work.
   the game's font may not have.
 - **A letter on** each button that has a key: the 12 action slots, the hero ability buttons,
   the Fate powers button and the idle worker button (built, `src/key_letters.c`, for building
-  panels, abilities and those two buttons). Hero portraits could show `F5`-`F9`. **Keys on
+  panels, abilities, orders, the worker build page and those two buttons). Hero portraits could
+  show `F5`-`F9`. **Keys on
   buttons** in the Settings window turns the letters off (`[Interface] KeysOnButtons`).
 - **Which button has which key**: by what the button trains or researches (below). The few
   keys that are orders rather than units or research (Guard, Patrol, Upgrade…) need a short
@@ -393,11 +394,23 @@ showing `W` and `E` until learned).
   no key on any button: it sets no text on the ability buttons or their overlays, reads key
   entries only in the key screen (`0x48C5A8`, `0x48C7D4`), and only the `DIK_Keys` table holds
   key names.
-- **Workers.** With only workers selected (`0x4A63D0`) there are 5 fixed buttons in slots 7-11,
-  with art ids `0x139`, `0x136`, `0x13D`, `0x138`, `0x13A` (Light) or `0x12A`, `0x127`, `0x12E`,
-  `0x129`, `0x12B` (Dark) by slot; which button each is still needs a look in game. Each worker
-  build key passes a Buildings id (`push id; call 0x4AFB39`, for example the Barracks `0x10`),
-  but how the worker build page places buildings in slots is not traced.
+- **Orders.** The click dispatcher `0x49AFB5` picks a handler by selection kind: `0x49BE69`
+  (building), `0x49C0C1` (workers), `0x49C746` (one unit), `0x49CB8B` (mixed group), `0x49D208`,
+  `0x49CA69`. Workers and other units share slots 8-11: 8 Force attack (cursor mode 4, no key),
+  9 Hold ground (`0x51723F`, as `HOLD_GROUND`'s callback), 10 Guard (mode 2), 11 Patrol (mode 3);
+  workers also have slot 7 Harvest (mode `0xA`, as `HARVEST`). `0x4A63D0` fills the workers'
+  slots 7-11 with art `0x139`, `0x136`, `0x13D`, `0x138`, `0x13A` (Light) or `0x12A`, `0x127`,
+  `0x12E`, `0x129`, `0x12B` (Dark).
+- **The worker build page** is not in the action slots: with only workers selected, buttons
+  `0x68`-`0x76` in the console's middle (where a group's portraits are otherwise; `0x67` is the
+  worker's portrait) build entries 1-15 of the side's list. The lists are at `0xBC1468` (Light)
+  and `0xBC1468 + 0x80` (Dark), 16 entries of `{kind, Buildings id}` (kind 3, added at run time by
+  `0x4CA226`); `0x497301` checks the building can be placed and `0x4AFB39` starts placing it, as
+  each `BUILD_*` key's callback does (`push id; pop eax; call 0x4AFB39`), so
+  `src/hotkey_buttons.h` maps the 25 Buildings ids to their keys. In a Light skirmish the list
+  held the worker itself first (`{1, unit 39}`, the portrait), then the buildings, with one
+  `{0, 0}` gap; a building whose key is unbound (Elven Sanctuary in a profile that gave `E` to
+  ability 3) shows no letter.
 - **Unit and research keys.** `src/hotkey_buttons.h` maps 34 units and 38 research chains to
   their keys, from the key callbacks. The Citadel's worker key (`0x467780`) picks the worker by
   race (units `0x25`-`0x27`); the Dark side's slave is Goblin Hovel's key.

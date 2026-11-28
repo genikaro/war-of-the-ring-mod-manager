@@ -1,7 +1,7 @@
 {
   "id": "the-one-patch",
   "name": "The One Patch",
-  "version": "0.6.0",
+  "version": "0.7.0",
   "description": {
     "en": "The main patch: modern resolutions without stretching, every key changeable, and later fixes and quality-of-life changes.",
     "ru": "Главный патч: современные разрешения без растягивания, любые клавиши, а позже — исправления и удобства."
@@ -62,8 +62,8 @@
       "default": 1,
       "label": { "en": "Keys on buttons", "ru": "Клавиши на кнопках" },
       "hint": {
-        "en": "Each button shows the key that presses it, over its icon: a building's units, heroes and research, hero abilities (passive ones until learned), and the idle worker and Fate buttons.",
-        "ru": "На каждой кнопке поверх значка видна клавиша, которая её нажимает: войска, герои и улучшения в зданиях, способности героев (пассивные, пока не изучены), кнопки свободного рабочего и Волшебства."
+        "en": "Each button shows its key over its icon: buildings' panels, orders, the build menu, and abilities (passive ones until learned).",
+        "ru": "На каждой кнопке поверх значка видна её клавиша: панели зданий, приказы, строительство и способности (пассивные, пока не изучены)."
       }
     }
   ]

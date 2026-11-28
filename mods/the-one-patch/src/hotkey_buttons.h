@@ -21,3 +21,12 @@ static const unsigned char technique_keys[TECHNIQUE_KEY_COUNT] = {
     255, 139, 135, 136, 137, 255, 255, 149, 255, 255, 150, 255, 255, 151, 239, 255, 157, 255, 255,
     140, 255, 255, 141, 255, 255, 159, 142, 194, 145, 235, 148, 143,
 };
+
+/* The hotkey slot of the worker key that builds each building (Buildings.lqr id), for the worker
+ * build page: each BUILD_* key's callback is "push id; pop eax; call 0x4AFB39", as a click on the
+ * page's button is. */
+#define BUILDING_KEY_COUNT 35
+static const unsigned char building_keys[BUILDING_KEY_COUNT] = {
+    255, 255, 188, 190, 191, 193, 192, 197, 201, 198, 196, 200, 189, 108, 180, 120, 177, 185, 178,
+    186, 187, 183, 179, 181, 184, 255, 255, 255, 255, 255, 255, 255, 255, 199, 182,
+};

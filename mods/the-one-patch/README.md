@@ -62,9 +62,10 @@ use, so it follows a change in the editor.
 its key drawn over the icon (units, heroes, research at every level, upgrade, demolish, eject),
 as do the idle worker and Fate powers buttons. With a hero or other unit selected, its ability
 buttons show the ability keys, and an ability's tooltip title ends with its key too; a passive
-ability shows its key only until it is learned, since the key learns it. **Keys on buttons** in
-the Settings window turns the letters off. Letters on
-unit orders and worker build pages, and grid keys, are planned in [HOTKEYS.md](HOTKEYS.md).
+ability shows its key only until it is learned, since the key learns it. Units' and workers'
+orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show their keys too.
+**Keys on buttons** in the Settings window turns the letters off. Grid keys are planned in
+[HOTKEYS.md](HOTKEYS.md).
 
 ## Settings
 
@@ -113,9 +114,9 @@ and `E` gone once learned).
 - The in-game resolution list now has one entry, the configured size.
 - **Keys:** tooltips are checked on the Light side only (the Citadel, heroes, a worker's
   orders). The keys on the building panel's buttons and on ability buttons (passives until
-  learned) are checked in game; not checked on their own are the keys in ability tooltips and
-  that no letter is left on worker buttons after a building is deselected. Next: keys on unit
-  orders and worker build pages, then grid keys ([HOTKEYS.md](HOTKEYS.md)).
+  learned) are checked in game, and the keys on unit and worker orders and on the worker build
+  page on the Light side; not checked on their own are the keys in ability tooltips. Next: grid
+  keys ([HOTKEYS.md](HOTKEYS.md)).
 - **No windowed mode.** The game never reads `Fullscreen` in `Rings.ini`: it always runs
   exclusive fullscreen on the main screen.
 - Only one executable has been tried. Another build of `Rings.exe` may have different code at
@@ -220,5 +221,8 @@ there: a unit or research by `src/hotkey_buttons.h`, or upgrade, demolish and ej
 unit or a mixed group is selected (3 or 4), slots 0-3 are its abilities and get the keys
 `USE_BATTLE_GEAR_1`-`4`, except passive ones already learned (by the unit's own abilities, the
 player's bought set and the spells' `UsageType`), and an ability's tooltip title the key of its
-place (`src/hotkey_abilities.h`). Otherwise the slots get their font back, so other panels that reuse
-them show no letters. See [HOTKEYS.md](HOTKEYS.md).
+place (`src/hotkey_abilities.h`). Units and workers (2) get Hold ground, Guard and Patrol in slots
+9-11, and workers Harvest in slot 7 and the build page in the console's middle (buttons
+`0x68`-`0x76`, from the side's build list at `0xBC1468`). Otherwise the buttons get their font
+back, with no text, so other panels that reuse them show no letters. See
+[HOTKEYS.md](HOTKEYS.md).
