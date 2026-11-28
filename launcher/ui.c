@@ -1,37 +1,59 @@
 /*
- * The window's layout and painting. Coordinates are logical pixels of a 640 x 600 window at
- * 96 DPI, scaled with S() to the monitor's DPI. ui_layout() lists the clickable items of the
- * current screen (main view, folder chooser, settings or key editor) and ui_paint() draws from the same
- * geometry, so what is drawn is what can be clicked.
+ * The window's layout and painting. Coordinates are logical pixels of a 920 x 620 window at
+ * 96 DPI, scaled with S() to the monitor's DPI. A sidebar on the left holds the title, the game,
+ * the mods with a tick box each, and Play; right of it is a page: the game's, or the mod picked
+ * in the sidebar, with what it does and its settings. ui_layout() lists the clickable items of
+ * the current screen (the folder chooser or the key editor may be over it) and ui_paint() draws
+ * from the same geometry, so what is drawn is what can be clicked. A mod's page is laid out by
+ * the height of its text, in device pixels, and scrolls.
  *
  * Fonts: Palatino Linotype for titles and names, Segoe UI for text, Marlett for the check
  * mark, the arrows and the window buttons (as glyphs they are drawn smooth, like text).
  */
 #include "launcher.h"
 
-#define LW 640
-#define LH 600
-#define ROW 76
-#define LIST_TOP 243
-#define LIST_BOTTOM 469
+#define LW 920
+#define LH 620
 
-/* The key editor: a panel over the whole window below the caption buttons. */
+/* The sidebar, left of SB: the title, the game, the mods and Play. */
+#define SB 268
+#define NAV_ROW 48
+#define LIST_TOP 210
+#define LIST_BOTTOM 440
+#define PLAY_TOP 548
+
+/* The page, from PX0 to PX1. A mod's page scrolls below its header. */
+#define PX0 (SB + 36)
+#define PX1 (LW - 44)
+#define PAGE_TOP 134
+#define PAGE_BOTTOM (LH - 12)
+
+/* The key editor: a panel over the window below the caption buttons. */
+#define HK_L 110
+#define HK_R (LW - 110)
 #define HK_TOP 48
 #define HK_BOTTOM (LH - 14)
 #define HK_LIST_TOP (HK_TOP + 92)
 #define HK_LIST_BOTTOM (HK_BOTTOM - 124)
 #define HK_ROW 26
 #define HK_HEAD 30
-#define HK_KEY_LEFT 388
-#define HK_KEY_RIGHT 528
+#define HK_KEY_LEFT (HK_R - 252)
+#define HK_KEY_RIGHT (HK_R - 112)
+
+/* The folder chooser: a box in the middle. */
+#define CH_L ((LW - 580) / 2)
+#define CH_R (LW - CH_L)
 
 #define HEX(h) RGB(((h) >> 16) & 0xFF, ((h) >> 8) & 0xFF, (h) & 0xFF)
 #define C_BG HEX(0x0B0E12)
 #define C_BG_TOP HEX(0x1A2029)
+#define C_SIDE_TOP HEX(0x13181F)
+#define C_SIDE_BOTTOM HEX(0x0A0C10)
 #define C_PANEL HEX(0x10151B)
 #define C_OVERLAY HEX(0x0E1318)
 #define C_EDGE HEX(0x3A3326)
 #define C_HOVER HEX(0x171E27)
+#define C_SELECT HEX(0x1D2530)
 #define C_GOLD HEX(0xD8B574)
 #define C_GOLD_MID HEX(0x8A7448)
 #define C_GOLD_DARK HEX(0x5A4A2E)
@@ -49,8 +71,8 @@
 
 #define S(v) ui_scale(v)
 
-static HFONT f_title, f_subtitle, f_section, f_body, f_small, f_name, f_version, f_button, f_play,
-    f_panel_title, f_glyph, f_check, f_status, f_arrow, f_bang, f_symbol;
+static HFONT f_logo, f_subtitle, f_section, f_body, f_strong, f_small, f_page, f_nav, f_version, f_button,
+    f_play, f_panel_title, f_glyph, f_check, f_status, f_arrow, f_bang, f_symbol;
 static HDC measure_dc;
 
 int ui_scale(int logical)
@@ -64,30 +86,10 @@ void ui_window_size(int *width, int *height)
     *height = S(LH);
 }
 
-int ui_header_height(void)
+/* The title in the sidebar and the page's header, where they have nothing to click. */
+int ui_drag_area(int x, int y)
 {
-    return S(104);
-}
-
-void ui_show_mod(int index)
-{
-    int top = index * ROW, visible = LIST_BOTTOM - LIST_TOP;
-    if (top < app.scroll)
-        app.scroll = top;
-    if (top + ROW > app.scroll + visible)
-        app.scroll = top + ROW - visible;
-}
-
-void ui_show_hotkey(int row)
-{
-    if (row < 0 || row >= app.hk_row_count)
-        return;
-    int top = app.hk_row_top[row], visible = HK_LIST_BOTTOM - HK_LIST_TOP;
-    int height = app.hk_row_key[row] < 0 ? HK_HEAD : HK_ROW;
-    if (top < app.hk_scroll)
-        app.hk_scroll = top;
-    if (top + height > app.hk_scroll + visible)
-        app.hk_scroll = top + height - visible;
+    return y < S(x < S(SB) ? 112 : PAGE_TOP - 8);
 }
 
 static int px(void)
@@ -132,17 +134,19 @@ static HFONT font(const WCHAR *face, int size, int weight, int italic, int symbo
 
 void ui_fonts(void)
 {
-    HFONT *all[] = {&f_title, &f_subtitle, &f_section, &f_body, &f_small, &f_name, &f_version,
+    HFONT *all[] = {&f_logo, &f_subtitle, &f_section, &f_body, &f_strong, &f_small, &f_page, &f_nav, &f_version,
                     &f_button, &f_play, &f_panel_title, &f_glyph, &f_check, &f_status, &f_arrow, &f_bang, &f_symbol};
     for (unsigned i = 0; i < sizeof all / sizeof *all; i++)
         if (*all[i])
             DeleteObject(*all[i]);
-    f_title = font(L"Palatino Linotype", 31, FW_SEMIBOLD, 0, 0);
-    f_subtitle = font(L"Palatino Linotype", 17, FW_NORMAL, 1, 0);
+    f_logo = font(L"Palatino Linotype", 19, FW_SEMIBOLD, 0, 0);
+    f_subtitle = font(L"Palatino Linotype", 16, FW_NORMAL, 1, 0);
     f_section = font(L"Segoe UI", 12, FW_SEMIBOLD, 0, 0);
     f_body = font(L"Segoe UI", 15, FW_NORMAL, 0, 0);
+    f_strong = font(L"Segoe UI", 15, FW_SEMIBOLD, 0, 0);
     f_small = font(L"Segoe UI", 13, FW_NORMAL, 0, 0);
-    f_name = font(L"Palatino Linotype", 19, FW_SEMIBOLD, 0, 0);
+    f_page = font(L"Palatino Linotype", 30, FW_SEMIBOLD, 0, 0);
+    f_nav = font(L"Palatino Linotype", 17, FW_SEMIBOLD, 0, 0);
     f_version = font(L"Segoe UI", 12, FW_NORMAL, 0, 0);
     f_button = font(L"Segoe UI", 14, FW_SEMIBOLD, 0, 0);
     f_play = font(L"Palatino Linotype", 24, FW_BOLD, 0, 0);
@@ -172,6 +176,12 @@ static void frame(HDC dc, RECT r, COLORREF color)
     fill(dc, bottom, color);
     fill(dc, left, color);
     fill(dc, right, color);
+}
+
+static void hline(HDC dc, int left, int y, int right, COLORREF color)
+{
+    RECT r = {left, y, right, y + px()};
+    fill(dc, r, color);
 }
 
 static COLORREF mix(COLORREF a, COLORREF b, int t, int n)
@@ -236,6 +246,24 @@ static void darken(DWORD *pixels, int count)
     }
 }
 
+static HDC measure(void)
+{
+    if (!measure_dc)
+        measure_dc = CreateCompatibleDC(NULL);
+    return measure_dc;
+}
+
+/* The height of wrapped text in that width, in device pixels; 0 for no text. */
+static int text_height(HFONT f, const WCHAR *s, int width)
+{
+    if (!s[0])
+        return 0;
+    RECT r = {0, 0, width, 0};
+    SelectObject(measure(), f);
+    DrawTextW(measure(), s, -1, &r, DT_CALCRECT | DT_WORDBREAK | DT_EDITCONTROL | DT_NOPREFIX);
+    return r.bottom;
+}
+
 /* ---- Items and their state ---------------------------------------------------------------- */
 
 static void add(int id, int param, RECT r, int flags)
@@ -274,6 +302,12 @@ static int state(const Item *it)
     return s;
 }
 
+/* The pointer is on one of these items with that param, and no other is held down. */
+static int hot_on(int id_a, int id_b, int param)
+{
+    return app.hover_param == param && app.press_id == ID_NONE && (app.hover_id == id_a || app.hover_id == id_b);
+}
+
 static void focus_ring(HDC dc, RECT r, int s)
 {
     if (s & ST_FOCUS)
@@ -282,7 +316,9 @@ static void focus_ring(HDC dc, RECT r, int s)
 
 /* ---- Controls ----------------------------------------------------------------------------- */
 
-static void button(HDC dc, const Item *it, const WCHAR *label, int primary, HFONT f)
+/* Controls are drawn at the rect given, which on a scrolled page may be larger than the item's
+ * own, clipped one; the item gives their state. */
+static void button_at(HDC dc, const Item *it, RECT r, const WCHAR *label, int primary, HFONT f)
 {
     if (!it)
         return;
@@ -303,7 +339,6 @@ static void button(HDC dc, const Item *it, const WCHAR *label, int primary, HFON
         edge = (s & ST_HOVER) ? C_GOLD : C_GOLD_MID;
         ink = (s & ST_HOVER) ? C_CREAM : C_GOLD;
     }
-    RECT r = it->rect;
     gradient(dc, r, top, bottom);
     frame(dc, r, edge);
     if (primary && !(s & ST_DISABLED))
@@ -317,19 +352,28 @@ static void button(HDC dc, const Item *it, const WCHAR *label, int primary, HFON
     focus_ring(dc, r, s);
 }
 
-static void link(HDC dc, const Item *it, const WCHAR *label)
+static void button(HDC dc, const Item *it, const WCHAR *label, int primary, HFONT f)
+{
+    if (it)
+        button_at(dc, it, it->rect, label, primary, f);
+}
+
+static void link_at(HDC dc, const Item *it, RECT r, const WCHAR *label)
 {
     if (!it)
         return;
     int s = state(it);
     COLORREF ink = (s & ST_HOVER) ? C_CREAM : C_GOLD;
-    text(dc, f_small, ink, label, it->rect, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    if (s & ST_HOVER) {
-        int y = (it->rect.top + it->rect.bottom) / 2 + S(8);
-        RECT line = {it->rect.left, y, it->rect.right, y + px()};
-        fill(dc, line, ink);
-    }
-    focus_ring(dc, it->rect, s);
+    text(dc, f_small, ink, label, r, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    if (s & ST_HOVER)
+        hline(dc, r.left, (r.top + r.bottom) / 2 + S(8), r.right, ink);
+    focus_ring(dc, r, s);
+}
+
+static void link(HDC dc, const Item *it, const WCHAR *label)
+{
+    if (it)
+        link_at(dc, it, it->rect, label);
 }
 
 static void checkbox(HDC dc, RECT box, int checked, int hot, int disabled)
@@ -346,30 +390,93 @@ static void checkbox(HDC dc, RECT box, int checked, int hot, int disabled)
     }
 }
 
-static void arrow(HDC dc, const Item *it, const WCHAR *glyph)
+/* An on/off switch: gold with its knob at the right when on, dark with it at the left when off. */
+static void toggle_switch(HDC dc, RECT r, int on, int hot, int disabled)
+{
+    int pad = S(4), knob = r.bottom - r.top - 2 * pad;
+    if (on && !disabled) {
+        gradient(dc, r, HEX(0xEAD199), HEX(0xB8954F));
+        frame(dc, r, hot ? C_CREAM : C_GOLD);
+        RECT k = {r.right - pad - knob, r.top + pad, r.right - pad, r.bottom - pad};
+        fill(dc, k, HEX(0x241B0B));
+    } else {
+        fill(dc, r, HEX(0x0A0D11));
+        frame(dc, r, disabled ? HEX(0x3A3C40) : hot ? C_CREAM : C_GOLD_MID);
+        RECT k = {r.left + pad, r.top + pad, r.left + pad + knob, r.bottom - pad};
+        fill(dc, k, disabled ? HEX(0x3A3C40) : hot ? C_DIM : C_GOLD_MID);
+    }
+}
+
+static void arrow_at(HDC dc, const Item *it, RECT r, const WCHAR *glyph)
 {
     if (!it)
         return;
     int hot = state(it) & ST_HOVER;
-    gradient(dc, it->rect, hot ? HEX(0x232C36) : HEX(0x1A222B), hot ? HEX(0x161D25) : HEX(0x10161C));
-    frame(dc, it->rect, hot ? C_GOLD : C_GOLD_MID);
-    text(dc, f_arrow, hot ? C_CREAM : C_GOLD, glyph, it->rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    gradient(dc, r, hot ? HEX(0x232C36) : HEX(0x1A222B), hot ? HEX(0x161D25) : HEX(0x10161C));
+    frame(dc, r, hot ? C_GOLD : C_GOLD_MID);
+    text(dc, f_arrow, hot ? C_CREAM : C_GOLD, glyph, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
-/* "GAME ──────────": a spaced small-caps label with a rule after it. */
-static void section(HDC dc, const WCHAR *label, int top)
+/* A value between two arrows: dark, with gold rules above and below. */
+static void value_box(HDC dc, const Item *it, RECT r, const WCHAR *value, HFONT f)
 {
-    RECT r = L(32, top, LW - 28, top + 18);
+    int s = state(it);
+    fill(dc, r, HEX(0x0A0D11));
+    COLORREF edge = (s & (ST_HOVER | ST_FOCUS)) ? C_GOLD : C_GOLD_MID;
+    hline(dc, r.left, r.top, r.right, edge);
+    hline(dc, r.left, r.bottom - px(), r.right, edge);
+    text(dc, f, C_CREAM, value, inset(r, S(6)), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    focus_ring(dc, r, s);
+}
+
+/* "GAME ──────────": a spaced capitals label with a rule after it, in device pixels. */
+static void section_at(HDC dc, const WCHAR *name, int left, int top, int right)
+{
+    WCHAR label[64];
+    str_copy(label, name, 64);
+    CharUpperBuffW(label, lstrlenW(label));
+    RECT r = {left, top, right, top + S(18)};
     SetTextCharacterExtra(dc, S(2));
     text(dc, f_section, C_GOLD, label, r, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SetTextCharacterExtra(dc, 0);
     int w = text_width(dc, f_section, label) + lstrlenW(label) * S(2);
-    int y = (r.top + r.bottom) / 2;
-    RECT rule = {r.left + w + S(8), y, r.right, y + px()};
-    fill(dc, rule, C_EDGE);
+    hline(dc, r.left + w + S(8), (r.top + r.bottom) / 2, r.right, C_EDGE);
+}
+
+static void section(HDC dc, const WCHAR *label, int left, int top, int right)
+{
+    section_at(dc, label, S(left), S(top), S(right));
 }
 
 /* ---- Geometry shared by layout and painting ----------------------------------------------- */
+
+static RECT link_rect(int left, int top, const WCHAR *label)
+{
+    RECT r = L(left, top, left, top + 20);
+    r.right = r.left + text_width(measure(), f_small, label);
+    return r;
+}
+
+static void mod_warning(const Mod *mod, WCHAR *out)
+{
+    out[0] = 0;
+    if (mod->dll_missing)
+        wsprintfW(out, T(T_DLL_MISSING), mod->dll_name);
+    else if (app.game_ok && app.game_version[0] && mod->game_version[0] &&
+             !str_same_i(mod->game_version, app.game_version))
+        wsprintfW(out, T(T_MADE_FOR), mod->game_version);
+}
+
+static void show_mod(int index)
+{
+    int top = index * NAV_ROW, visible = LIST_BOTTOM - LIST_TOP;
+    if (top < app.scroll)
+        app.scroll = top;
+    if (top + NAV_ROW > app.scroll + visible)
+        app.scroll = top + NAV_ROW - visible;
+}
+
+/* -- The folder chooser -- */
 
 static int chooser_rows(void)
 {
@@ -382,31 +489,128 @@ static void chooser_box(int *top, int *height)
     *top = (LH - *height) / 2;
 }
 
-static int option_height(const ModOption *o)
+/* -- A mod's page --
+ * Below its header, in device pixels from the top of the part that scrolls: the description,
+ * the settings in a panel per group (each option a row: its label and hint, its control on the
+ * right), the Reset link, what the mod does, and the link to its folder. */
+
+static struct {
+    int desc, desc_h;
+    int head[MAX_OPTIONS];                  /* the heading of a group that starts here, or -1 */
+    int last[MAX_OPTIONS];                  /* 1 when the option ends its group's panel */
+    int row[MAX_OPTIONS], row_h[MAX_OPTIONS], hint_h[MAX_OPTIONS];
+    int defaults;                           /* the Reset link, or -1 */
+    int features;                           /* the heading, or -1 */
+    int feature[MAX_FEATURES], feature_h[MAX_FEATURES];
+    int folder;
+    int height;
+} pg;
+
+static int control_width(const ModOption *o)
 {
-    return o->type == OPTION_RESOLUTION ? 88 : 78;   /* a toggle, or the key editor's button */
+    return o->type == OPTION_RESOLUTION ? 270 : o->type == OPTION_HOTKEYS ? 150 : 110;
 }
 
-static void settings_box(int *top, int *height)
+/* Where an option's label and hint go: the row's left part, beside its control. */
+static int option_text_left(void)
 {
-    const Mod *mod = &app.mods[app.settings_mod];
-    *height = 96 + 76;
-    for (int o = 0; o < mod->option_count; o++)
-        *height += option_height(&mod->options[o]);
-    *top = (LH - *height) / 2;
+    return S(PX0 + 20);
 }
 
-static HDC measure(void)
+static int option_text_right(const ModOption *o)
 {
-    if (!measure_dc)
-        measure_dc = CreateCompatibleDC(NULL);
-    return measure_dc;
+    return S(PX1 - 44 - control_width(o));
 }
 
-static RECT link_rect(int left, int top, const WCHAR *label)
+static const WCHAR *group_name(const ModOption *o)
 {
-    RECT r = L(left, top, left, top + 20);
-    r.right = r.left + text_width(measure(), f_small, label);
+    return o->group[0][0] ? LOCAL(o->group) : T(T_SECTION_SETTINGS);
+}
+
+static int feature_left(void)
+{
+    return S(PX0) + S(22);
+}
+
+static void page_measure(const Mod *mod)
+{
+    int y = S(14), resettable = 0;
+    pg.desc = y;
+    pg.desc_h = text_height(f_body, LOCAL(mod->description), S(PX1) - S(PX0));
+    y += pg.desc_h + S(26);
+    for (int o = 0; o < mod->option_count; o++) {
+        const ModOption *option = &mod->options[o];
+        pg.head[o] = -1;
+        if (o == 0 || !str_same_i(group_name(option), group_name(option - 1))) {
+            pg.head[o] = y;
+            y += S(30);
+        }
+        pg.hint_h[o] = text_height(f_small, LOCAL(option->hint), option_text_right(option) - option_text_left());
+        int h = S(16 + 22) + (pg.hint_h[o] ? S(3) + pg.hint_h[o] : 0) + S(16);
+        int least = S(option->type == OPTION_TOGGLE ? 58 : 66);
+        pg.row[o] = y;
+        pg.row_h[o] = h > least ? h : least;
+        y += pg.row_h[o];
+        pg.last[o] = o == mod->option_count - 1 || !str_same_i(group_name(option), group_name(option + 1));
+        if (pg.last[o])
+            y += S(24);
+        if (option->type != OPTION_HOTKEYS)
+            resettable = 1;
+    }
+    pg.defaults = -1;
+    if (resettable) {
+        pg.defaults = y - S(12);
+        y = pg.defaults + S(20) + S(28);
+    }
+    pg.features = -1;
+    if (mod->feature_count) {
+        pg.features = y;
+        y += S(32);
+        for (int i = 0; i < mod->feature_count; i++) {
+            pg.feature[i] = y;
+            pg.feature_h[i] = text_height(f_small, LOCAL(mod->features[i].text), S(PX1) - feature_left());
+            y += S(22) + (pg.feature_h[i] ? S(2) + pg.feature_h[i] : 0) + S(14);
+        }
+        y += S(10);
+    }
+    pg.folder = y;
+    y += S(20) + S(20);
+    pg.height = y;
+}
+
+/* A y on the page in the window, as scrolled. */
+static int page_y(int y)
+{
+    return app.page_view.top + y - app.page_scroll;
+}
+
+static RECT option_row(int o)
+{
+    RECT r = {S(PX0) + px(), page_y(pg.row[o]), S(PX1) - px(), page_y(pg.row[o] + pg.row_h[o])};
+    return r;
+}
+
+/* An option's control: the switch, the key editor's button, or the resolution (part 0) and its
+ * arrows (part -1 and 1). */
+static RECT option_control(const ModOption *option, int o, int part)
+{
+    RECT row = option_row(o);
+    int right = S(PX1 - 20), mid = (row.top + row.bottom) / 2;
+    RECT r = {right - S(150), mid - S(17), right, mid + S(17)};
+    if (option->type == OPTION_TOGGLE) {
+        r.left = right - S(44);
+        r.top = mid - S(11);
+        r.bottom = mid + S(11);
+    } else if (option->type == OPTION_RESOLUTION) {
+        r.left = part < 0 ? right - S(270) : part > 0 ? right - S(34) : right - S(236);
+        r.right = part < 0 ? right - S(236) : part > 0 ? right : right - S(34);
+    }
+    return r;
+}
+
+static RECT page_link(int y, const WCHAR *label)
+{
+    RECT r = {S(PX0), page_y(y), S(PX0) + text_width(measure(), f_small, label), page_y(y) + S(20)};
     return r;
 }
 
@@ -442,9 +646,55 @@ static void hotkey_rows(void)
         app.hk_scroll = 0;
 }
 
+static void show_hotkey(int row)
+{
+    if (row < 0 || row >= app.hk_row_count)
+        return;
+    int top = app.hk_row_top[row], visible = HK_LIST_BOTTOM - HK_LIST_TOP;
+    int height = app.hk_row_key[row] < 0 ? HK_HEAD : HK_ROW;
+    if (top < app.hk_scroll)
+        app.hk_scroll = top;
+    if (top + height > app.hk_scroll + visible)
+        app.hk_scroll = top + height - visible;
+}
+
+void ui_reveal(int id, int param)
+{
+    if (id == ID_MOD || id == ID_MOD_PAGE) {
+        show_mod(param);
+        return;
+    }
+    if (id == ID_HK_KEY) {
+        for (int r = 0; r < app.hk_row_count; r++)
+            if (app.hk_row_key[r] == param)
+                show_hotkey(r);
+        return;
+    }
+    if (app.page < 0 || app.overlay != OVERLAY_NONE)
+        return;
+    int top, bottom;
+    if (id == ID_TOGGLE || id == ID_CYCLE || id == ID_HK_OPEN) {
+        top = pg.head[param] >= 0 ? pg.head[param] : pg.row[param];
+        bottom = pg.row[param] + pg.row_h[param];
+    } else if (id == ID_DEFAULTS) {
+        top = pg.defaults;
+        bottom = top + S(20);
+    } else if (id == ID_MOD_FOLDER) {
+        top = pg.folder;
+        bottom = pg.height;
+    } else {
+        return;
+    }
+    int view = app.page_view.bottom - app.page_view.top;
+    if (top - S(8) < app.page_scroll)
+        app.page_scroll = top - S(8);
+    if (bottom + S(8) > app.page_scroll + view)
+        app.page_scroll = bottom + S(8) - view;
+}
+
 static RECT sheet_rect(int top)
 {
-    RECT title = L(36, top + 12, 36, top + 42);
+    RECT title = L(HK_L + 20, top + 12, HK_L + 20, top + 42);
     title.right = title.left + text_width(measure(), f_panel_title, T(T_HK_TITLE));
     RECT r = link_rect(0, top + 17, T(T_HK_SHEET));
     int width = r.right - r.left;
@@ -453,107 +703,138 @@ static RECT sheet_rect(int top)
     return r;
 }
 
-static void layout_hotkeys(void)
-{
-    hotkey_rows();
-    app.hk_list = L(28, HK_LIST_TOP, LW - 28, HK_LIST_BOTTOM);
-    add(ID_PANEL, 0, L(16, HK_TOP, LW - 16, HK_BOTTOM), 0);
-    add(ID_HK_SHEET, 0, sheet_rect(HK_TOP), app.hk_count ? ITEM_FOCUSABLE : ITEM_DISABLED);
-    add(ID_HK_SEARCH, 0, L(372, HK_TOP + 14, LW - 32, HK_TOP + 42), ITEM_FOCUSABLE);
-    for (int r = 0; r < app.hk_row_count; r++) {
-        int i = app.hk_row_key[r], top = HK_LIST_TOP + app.hk_row_top[r] - app.hk_scroll;
-        if (i < 0 || top + HK_ROW <= HK_LIST_TOP || top >= HK_LIST_BOTTOM)
-            continue;
-        add(ID_HK_KEY, i, clip(L(28, top, LW - 36, top + HK_ROW), app.hk_list), ITEM_FOCUSABLE);
-        const Hotkey *h = &app.hk[i];
-        if (h->code != h->def_code || (h->code && h->mods != h->def_mods))
-            add(ID_HK_RESET, i, clip(L(HK_KEY_RIGHT + 6, top + 2, HK_KEY_RIGHT + 32, top + HK_ROW - 2), app.hk_list), 0);
-        if (h->code)
-            add(ID_HK_CLEAR, i, clip(L(HK_KEY_RIGHT + 36, top + 2, HK_KEY_RIGHT + 62, top + HK_ROW - 2), app.hk_list), 0);
-    }
-    int info = HK_LIST_BOTTOM + 6;
-    if (app.hk_pending >= 0) {
-        add(ID_HK_SWAP, 0, L(36, info + 34, 36 + 118, info + 60), ITEM_FOCUSABLE);
-        add(ID_HK_TAKE, 0, L(36 + 126, info + 34, 36 + 244, info + 60), ITEM_FOCUSABLE);
-        add(ID_HK_KEEP, 0, L(36 + 252, info + 34, 36 + 400, info + 60), ITEM_FOCUSABLE);
-    }
-    int foot = HK_BOTTOM - 48, flags = app.hk_preset_count ? 0 : ITEM_DISABLED;
-    add(ID_HK_PRESET_PREV, 0, L(36, foot, 62, foot + 34), flags);
-    add(ID_HK_PRESET, 0, L(62, foot, 266, foot + 34), ITEM_FOCUSABLE | flags);
-    add(ID_HK_PRESET_NEXT, 0, L(266, foot, 292, foot + 34), flags);
-    add(ID_HK_APPLY, 0, L(300, foot, 390, foot + 34), ITEM_FOCUSABLE | flags);
-    add(ID_CANCEL, 0, L(LW - 32 - 100 - 8 - 100, foot, LW - 32 - 100 - 8, foot + 34), ITEM_FOCUSABLE);
-    add(ID_SAVE, 0, L(LW - 32 - 100, foot, LW - 32, foot + 34), ITEM_FOCUSABLE | (app.hk_count ? 0 : ITEM_DISABLED));
-}
-
 /* ---- Layout -------------------------------------------------------------------------------- */
 
-void ui_layout(void)
+static void layout_sidebar(int focusable)
 {
-    app.item_count = 0;
-    app.scroll_max = app.mod_count * ROW - (LIST_BOTTOM - LIST_TOP);
+    add(ID_NAV_GAME, 0, L(18, 130, SB - 8, 178), focusable);
+
+    app.scroll_max = app.mod_count * NAV_ROW - (LIST_BOTTOM - LIST_TOP);
     if (app.scroll_max < 0)
         app.scroll_max = 0;
     if (app.scroll > app.scroll_max)
         app.scroll = app.scroll_max;
     if (app.scroll < 0)
         app.scroll = 0;
-    app.mod_list = L(29, LIST_TOP, LW - 29, LIST_BOTTOM);
-
-    /* The main view's items are there under an overlay too, to be drawn, but cannot be reached. */
-    int focusable = app.overlay == OVERLAY_NONE ? ITEM_FOCUSABLE : 0;
-    add(ID_CHANGE, 0, L(LW - 42 - 124, 154, LW - 42, 186), focusable);
+    app.mod_list = L(18, LIST_TOP, SB - 8, LIST_BOTTOM);
     for (int i = 0; i < app.mod_count; i++) {
-        int top = LIST_TOP + i * ROW - app.scroll;
-        add(ID_MOD, i, clip(L(29, top, LW - 29, top + ROW), app.mod_list),
+        int top = LIST_TOP + i * NAV_ROW - app.scroll;
+        add(ID_MOD, i, clip(L(18, top, 58, top + NAV_ROW), app.mod_list),
             focusable | (app.mods[i].dll_missing ? ITEM_DISABLED : 0));
-        if (app.mods[i].option_count)
-            add(ID_MOD_SETTINGS, i, clip(L(LW - 42 - 100, top + 14, LW - 42, top + 40), app.mod_list), focusable);
+        add(ID_MOD_PAGE, i, clip(L(58, top, SB - 8, top + NAV_ROW), app.mod_list), focusable);
     }
+    int below = LIST_TOP + (app.mod_count ? app.mod_count * NAV_ROW : 48);
+    add(ID_OPEN_MODS, 0, link_rect(28, (below < LIST_BOTTOM ? below : LIST_BOTTOM) + 12, T(T_OPEN_MODS)), focusable);
+}
+
+static void layout_play(int focusable)
+{
     if (app.status_log[0])
-        add(ID_OPEN_LOG, 0, link_rect(32, 516, T(T_OPEN_LOG)), focusable);
-    add(ID_OPEN_MODS, 0, link_rect(32, 540, T(T_OPEN_MODS)), focusable);
-    add(ID_PLAY, 0, L(LW - 28 - 200, 504, LW - 28, 560), focusable | (app.game_ok ? 0 : ITEM_DISABLED));
+        add(ID_OPEN_LOG, 0, link_rect(28, PLAY_TOP - 32, T(T_OPEN_LOG)), focusable);
+    add(ID_PLAY, 0, L(26, PLAY_TOP, SB - 16, LH - 22), focusable | (app.game_ok ? 0 : ITEM_DISABLED));
+}
+
+static void layout_mod_page(int focusable)
+{
+    const Mod *mod = &app.mods[app.page];
+    add(ID_MOD_ENABLE, 0, L(PX1 - 200, 48, PX1, 76), focusable | (mod->dll_missing ? ITEM_DISABLED : 0));
+
+    page_measure(mod);
+    app.page_view = L(PX0 - 8, PAGE_TOP, PX1 + 20, PAGE_BOTTOM);
+    int view = app.page_view.bottom - app.page_view.top;
+    app.page_scroll_max = pg.height - view;
+    if (app.page_scroll_max < 0)
+        app.page_scroll_max = 0;
+    if (app.page_scroll > app.page_scroll_max)
+        app.page_scroll = app.page_scroll_max;
+    if (app.page_scroll < 0)
+        app.page_scroll = 0;
+
+    RECT v = app.page_view;
+    for (int o = 0; o < mod->option_count; o++) {
+        const ModOption *option = &mod->options[o];
+        if (option->type == OPTION_TOGGLE) {
+            add(ID_TOGGLE, o, clip(option_row(o), v), focusable);
+        } else if (option->type == OPTION_HOTKEYS) {
+            add(ID_HK_OPEN, o, clip(option_control(option, o, 0), v), focusable);
+        } else {
+            add(ID_PREV, o, clip(option_control(option, o, -1), v), 0);
+            add(ID_CYCLE, o, clip(option_control(option, o, 0), v), focusable);
+            add(ID_NEXT, o, clip(option_control(option, o, 1), v), 0);
+        }
+    }
+    if (pg.defaults >= 0)
+        add(ID_DEFAULTS, 0, clip(page_link(pg.defaults, T(T_DEFAULTS)), v), focusable);
+    add(ID_MOD_FOLDER, 0, clip(page_link(pg.folder, T(T_OPEN_MOD_FOLDER)), v), focusable);
+}
+
+static void layout_hotkeys(void)
+{
+    hotkey_rows();
+    app.hk_list = L(HK_L + 12, HK_LIST_TOP, HK_R - 12, HK_LIST_BOTTOM);
+    add(ID_PANEL, 0, L(HK_L, HK_TOP, HK_R, HK_BOTTOM), 0);
+    add(ID_HK_SHEET, 0, sheet_rect(HK_TOP), app.hk_count ? ITEM_FOCUSABLE : ITEM_DISABLED);
+    add(ID_HK_SEARCH, 0, L(HK_R - 268, HK_TOP + 14, HK_R - 16, HK_TOP + 42), ITEM_FOCUSABLE);
+    for (int r = 0; r < app.hk_row_count; r++) {
+        int i = app.hk_row_key[r], top = HK_LIST_TOP + app.hk_row_top[r] - app.hk_scroll;
+        if (i < 0 || top + HK_ROW <= HK_LIST_TOP || top >= HK_LIST_BOTTOM)
+            continue;
+        add(ID_HK_KEY, i, clip(L(HK_L + 12, top, HK_R - 20, top + HK_ROW), app.hk_list), ITEM_FOCUSABLE);
+        const Hotkey *h = &app.hk[i];
+        if (h->code != h->def_code || (h->code && h->mods != h->def_mods))
+            add(ID_HK_RESET, i, clip(L(HK_KEY_RIGHT + 6, top + 2, HK_KEY_RIGHT + 32, top + HK_ROW - 2), app.hk_list), 0);
+        if (h->code)
+            add(ID_HK_CLEAR, i, clip(L(HK_KEY_RIGHT + 36, top + 2, HK_KEY_RIGHT + 62, top + HK_ROW - 2), app.hk_list), 0);
+    }
+    int info = HK_LIST_BOTTOM + 6, x = HK_L + 20;
+    if (app.hk_pending >= 0) {
+        add(ID_HK_SWAP, 0, L(x, info + 34, x + 118, info + 60), ITEM_FOCUSABLE);
+        add(ID_HK_TAKE, 0, L(x + 126, info + 34, x + 244, info + 60), ITEM_FOCUSABLE);
+        add(ID_HK_KEEP, 0, L(x + 252, info + 34, x + 400, info + 60), ITEM_FOCUSABLE);
+    }
+    int foot = HK_BOTTOM - 48, flags = app.hk_preset_count ? 0 : ITEM_DISABLED;
+    add(ID_HK_PRESET_PREV, 0, L(x, foot, x + 26, foot + 34), flags);
+    add(ID_HK_PRESET, 0, L(x + 26, foot, x + 230, foot + 34), ITEM_FOCUSABLE | flags);
+    add(ID_HK_PRESET_NEXT, 0, L(x + 230, foot, x + 256, foot + 34), flags);
+    add(ID_HK_APPLY, 0, L(x + 264, foot, x + 354, foot + 34), ITEM_FOCUSABLE | flags);
+    add(ID_CANCEL, 0, L(HK_R - 16 - 100 - 8 - 100, foot, HK_R - 16 - 100 - 8, foot + 34), ITEM_FOCUSABLE);
+    add(ID_SAVE, 0, L(HK_R - 16 - 100, foot, HK_R - 16, foot + 34), ITEM_FOCUSABLE | (app.hk_count ? 0 : ITEM_DISABLED));
+}
+
+void ui_layout(void)
+{
+    app.item_count = 0;
+    if (app.page >= app.mod_count)
+        app.page = PAGE_GAME;
+
+    /* The window's own items are there under an overlay too, to be drawn, but cannot be reached. */
+    int focusable = app.overlay == OVERLAY_NONE ? ITEM_FOCUSABLE : 0;
+    layout_sidebar(focusable);
+    if (app.page >= 0)
+        layout_mod_page(focusable);
+    else
+        add(ID_CHANGE, 0, L(PX1 - 16 - 132, 190, PX1 - 16, 222), focusable);
+    layout_play(focusable);
 
     if (app.overlay != OVERLAY_NONE) {
         RECT all = {0, 0, S(LW), S(LH)};
         add(ID_BACKDROP, 0, all, 0);
-        int top, height;
         if (app.overlay == OVERLAY_HOTKEYS) {
             layout_hotkeys();
-        } else if (app.overlay == OVERLAY_CHOOSER) {
+        } else {
+            int top, height;
             chooser_box(&top, &height);
             int bottom = top + height;
-            add(ID_PANEL, 0, L(70, top, LW - 70, bottom), 0);
+            add(ID_PANEL, 0, L(CH_L, top, CH_R, bottom), 0);
             for (int i = 0; i < app.choice_count; i++)
-                add(ID_INSTALL, i, L(86, top + 84 + i * 46, LW - 86, top + 84 + i * 46 + 42), ITEM_FOCUSABLE);
-            add(ID_BROWSE, 0, L(94, bottom - 58, 94 + 150, bottom - 22), ITEM_FOCUSABLE);
-            add(ID_CANCEL, 0, L(LW - 94 - 130, bottom - 58, LW - 94, bottom - 22), ITEM_FOCUSABLE);
-        } else {
-            settings_box(&top, &height);
-            int bottom = top + height, y = top + 96;
-            const Mod *mod = &app.mods[app.settings_mod];
-            add(ID_PANEL, 0, L(50, top, LW - 50, bottom), 0);
-            for (int o = 0; o < mod->option_count; o++) {
-                if (mod->options[o].type == OPTION_TOGGLE) {
-                    add(ID_TOGGLE, o, L(62, y, LW - 62, y + 72), ITEM_FOCUSABLE);
-                } else if (mod->options[o].type == OPTION_HOTKEYS) {
-                    add(ID_HK_OPEN, o, L(LW - 74 - 124, y + 8, LW - 74, y + 40), ITEM_FOCUSABLE);
-                } else {
-                    add(ID_PREV, o, L(LW - 74 - 270, y + 6, LW - 74 - 236, y + 40), 0);
-                    add(ID_CYCLE, o, L(LW - 74 - 236, y + 6, LW - 74 - 34, y + 40), ITEM_FOCUSABLE);
-                    add(ID_NEXT, o, L(LW - 74 - 34, y + 6, LW - 74, y + 40), 0);
-                }
-                y += option_height(&mod->options[o]);
-            }
-            add(ID_DEFAULTS, 0, link_rect(74, bottom - 50, T(T_DEFAULTS)), ITEM_FOCUSABLE);
-            add(ID_CANCEL, 0, L(LW - 74 - 124 - 12 - 124, bottom - 58, LW - 74 - 124 - 12, bottom - 22), ITEM_FOCUSABLE);
-            add(ID_SAVE, 0, L(LW - 74 - 124, bottom - 58, LW - 74, bottom - 22), ITEM_FOCUSABLE);
+                add(ID_INSTALL, i, L(CH_L + 16, top + 84 + i * 46, CH_R - 16, top + 84 + i * 46 + 42), ITEM_FOCUSABLE);
+            add(ID_BROWSE, 0, L(CH_L + 24, bottom - 58, CH_L + 24 + 150, bottom - 22), ITEM_FOCUSABLE);
+            add(ID_CANCEL, 0, L(CH_R - 24 - 130, bottom - 58, CH_R - 24, bottom - 22), ITEM_FOCUSABLE);
         }
     }
 
-    add(ID_LANG, 0, L(22, 14, 50, 40), ITEM_FOCUSABLE);
-    add(ID_LANG, 1, L(56, 14, 84, 40), ITEM_FOCUSABLE);
+    add(ID_LANG, 0, L(LW - 168, 14, LW - 140, 40), ITEM_FOCUSABLE);
+    add(ID_LANG, 1, L(LW - 134, 14, LW - 106, 40), ITEM_FOCUSABLE);
     add(ID_MINIMIZE, 0, L(LW - 14 - 72, 12, LW - 14 - 36, 40), 0);
     add(ID_CLOSE, 0, L(LW - 14 - 36, 12, LW - 14, 40), 0);
 }
@@ -565,6 +846,12 @@ static void paint_frame(HDC dc, int width, int height)
     RECT all = {0, 0, width, height}, glow = {0, 0, width, S(240)};
     fill(dc, all, C_BG);
     gradient(dc, glow, C_BG_TOP, C_BG);
+    RECT side = {S(10), S(10), S(SB), height - S(10)};
+    gradient(dc, side, C_SIDE_TOP, C_SIDE_BOTTOM);
+    RECT rule = {S(SB), S(10), S(SB) + px(), height - S(10)};
+    fill(dc, rule, C_GOLD_DARK);
+    diamond(dc, S(SB), S(LH / 2), S(4), C_GOLD_MID);
+
     frame(dc, all, HEX(0x2B2519));
     RECT outer = inset(all, S(6)), inner = inset(all, S(10));
     frame(dc, outer, C_GOLD_MID);
@@ -573,21 +860,8 @@ static void paint_frame(HDC dc, int width, int height)
     diamond(dc, inner.right - 1, inner.top, S(4), C_GOLD);
     diamond(dc, inner.left, inner.bottom - 1, S(4), C_GOLD);
     diamond(dc, inner.right - 1, inner.bottom - 1, S(4), C_GOLD);
-
-    RECT title = L(90, 18, LW - 90, 62);
-    title.left += S(5);
-    SetTextCharacterExtra(dc, S(5));
-    text(dc, f_title, C_GOLD, T(T_TITLE), title, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    SetTextCharacterExtra(dc, 0);
-    text(dc, f_subtitle, C_DIM, T(T_SUBTITLE), L(90, 60, LW - 90, 86), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-
-    int y = S(100);
-    RECT rule = {S(64), y, width - S(64), y + px()};
-    fill(dc, rule, C_GOLD_DARK);
-    diamond(dc, S(64), y, S(3), C_GOLD_MID);
-    diamond(dc, width - S(64), y, S(3), C_GOLD_MID);
-    diamond(dc, width / 2, y, S(7), C_GOLD);
-    diamond(dc, width / 2, y, S(3), HEX(0x13181F));
+    diamond(dc, S(SB), inner.top, S(3), C_GOLD_MID);
+    diamond(dc, S(SB), inner.bottom - 1, S(3), C_GOLD_MID);
 }
 
 static void paint_caption(HDC dc)
@@ -597,13 +871,11 @@ static void paint_caption(HDC dc)
         int s = state(it);
         COLORREF ink = lang == i ? C_GOLD : (s & ST_HOVER) ? C_CREAM : C_MUTED;
         text(dc, f_section, ink, i ? L"RU" : L"EN", it->rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        if (lang == i) {
-            RECT mark = {it->rect.left + S(7), it->rect.bottom - S(5), it->rect.right - S(7), it->rect.bottom - S(5) + px()};
-            fill(dc, mark, C_GOLD_MID);
-        }
+        if (lang == i)
+            hline(dc, it->rect.left + S(7), it->rect.bottom - S(5), it->rect.right - S(7), C_GOLD_MID);
         focus_ring(dc, it->rect, s);
     }
-    RECT bar = L(52, 21, 53, 33);
+    RECT bar = L(LW - 138, 21, LW - 137, 33);
     fill(dc, bar, C_GOLD_DARK);
 
     const Item *minimize = item(ID_MINIMIZE, 0), *close = item(ID_CLOSE, 0);
@@ -616,154 +888,176 @@ static void paint_caption(HDC dc)
     text(dc, f_glyph, (cs & ST_HOVER) ? C_CREAM : C_DIM, L"r", close->rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
 }
 
-static void paint_game(HDC dc)
+/* -- The sidebar -- */
+
+/* A row of the sidebar: lit under the pointer, marked with a gold bar when its page is shown. */
+static void nav_row(HDC dc, RECT r, int selected, int hot)
 {
-    section(dc, T(T_SECTION_GAME), 112);
-    RECT panel = L(28, 132, LW - 28, 208);
-    fill(dc, panel, C_PANEL);
-    frame(dc, panel, C_EDGE);
-    int right = LW - 42 - 124 - 14;
-    RECT glyph = L(38, 144, 70, 176);
-    if (app.game_ok) {
-        WCHAR version[160];
-        text(dc, f_status, C_GOOD, L"a", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        text(dc, f_body, C_CREAM, app.game, L(78, 146, right, 168), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
-        if (app.game_version[0]) {
-            wsprintfW(version, T(T_VERSION_KNOWN), app.game_version);
-            text(dc, f_small, C_DIM, version, L(78, 170, right, 190), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-        } else {
-            text(dc, f_small, C_WARN, T(T_VERSION_UNKNOWN), L(78, 169, right, 204), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-        }
-    } else if (app.detecting) {
-        text(dc, f_body, C_DIM, T(T_LOOKING), L(78, 146, right, 190), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    if (selected) {
+        fill(dc, r, C_SELECT);
+        RECT bar = {r.left, r.top, r.left + S(3), r.bottom};
+        fill(dc, bar, C_GOLD);
+    } else if (hot) {
+        fill(dc, r, C_HOVER);
+    }
+}
+
+static void paint_sidebar(HDC dc)
+{
+    RECT title = L(10, 26, SB, 56);
+    title.left += S(2);
+    SetTextCharacterExtra(dc, S(2));
+    text(dc, f_logo, C_GOLD, T(T_TITLE), title, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    SetTextCharacterExtra(dc, 0);
+    text(dc, f_subtitle, C_DIM, T(T_SUBTITLE), L(10, 56, SB, 80), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    int mid = S((10 + SB) / 2), y = S(94);
+    hline(dc, S(44), y, S(SB - 34), C_GOLD_DARK);
+    diamond(dc, S(44), y, S(3), C_GOLD_MID);
+    diamond(dc, S(SB - 34), y, S(3), C_GOLD_MID);
+    diamond(dc, mid, y, S(6), C_GOLD);
+    diamond(dc, mid, y, S(2), HEX(0x13181F));
+
+    /* The game. */
+    section(dc, T(T_SECTION_GAME), 28, 108, SB - 18);
+    const Item *game = item(ID_NAV_GAME, 0);
+    int gs = state(game);
+    nav_row(dc, game->rect, app.page == PAGE_GAME, gs & (ST_HOVER | ST_PRESSED));
+    RECT glyph = L(26, 138, 52, 170);
+    if (app.game_ok)
+        text(dc, f_check, C_GOOD, L"a", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    else if (!app.detecting)
+        text(dc, f_nav, C_WARN, L"!", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    text(dc, f_nav, C_CREAM, T(T_GAME_PAGE), L(60, 135, SB - 16, 156), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    WCHAR line[160];
+    COLORREF ink = C_MUTED;
+    if (app.game_ok && app.game_version[0]) {
+        wsprintfW(line, T(T_VERSION_KNOWN), app.game_version);
+    } else if (app.game_ok) {
+        str_copy(line, T(T_VERSION_UNKNOWN), 160);
+        ink = C_WARN;
     } else {
-        text(dc, f_bang, C_WARN, L"!", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        text(dc, f_body, C_CREAM, T(T_NOT_FOUND), L(78, 140, right, 162), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-        text(dc, f_small, C_DIM, T(T_NOT_FOUND_HINT), L(78, 163, right, 204), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+        str_copy(line, T(app.detecting ? T_LOOKING : T_NOT_FOUND), 160);
+        ink = app.detecting ? C_MUTED : C_WARN;
     }
-    button(dc, item(ID_CHANGE, 0), T(app.game_ok ? T_CHANGE : T_FIND_GAME), !app.game_ok, f_button);
-}
+    text(dc, f_small, ink, line, L(60, 156, SB - 16, 173), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    focus_ring(dc, inset(game->rect, S(3)), gs);
 
-static void mod_warning(const Mod *mod, WCHAR *out)
-{
-    out[0] = 0;
-    if (mod->dll_missing)
-        wsprintfW(out, T(T_DLL_MISSING), mod->dll_name);
-    else if (app.game_ok && app.game_version[0] && mod->game_version[0] &&
-             !str_same_i(mod->game_version, app.game_version))
-        wsprintfW(out, T(T_MADE_FOR), mod->game_version);
-}
-
-static void paint_mods(HDC dc)
-{
-    section(dc, T(T_SECTION_MODS), 222);
-    RECT panel = L(28, 242, LW - 28, LIST_BOTTOM + 1);
-    fill(dc, panel, C_PANEL);
-    frame(dc, panel, C_EDGE);
-    if (!app.mod_count) {
-        text(dc, f_small, C_DIM, T(T_NO_MODS), inset(panel, S(20)), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        return;
-    }
+    /* The mods. */
+    section(dc, T(T_SECTION_MODS), 28, 188, SB - 18);
+    if (!app.mod_count)
+        text(dc, f_small, C_DIM, T(T_NO_MODS), L(28, LIST_TOP + 4, SB - 18, LIST_TOP + 44), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
     int saved = SaveDC(dc);
     IntersectClipRect(dc, app.mod_list.left, app.mod_list.top, app.mod_list.right, app.mod_list.bottom);
     for (int i = 0; i < app.mod_count; i++) {
         const Mod *mod = &app.mods[i];
-        int top = LIST_TOP + i * ROW - app.scroll;
-        if (top + ROW < LIST_TOP || top > LIST_BOTTOM)
+        int top = LIST_TOP + i * NAV_ROW - app.scroll;
+        if (top + NAV_ROW < LIST_TOP || top > LIST_BOTTOM)
             continue;
-        const Item *row = item(ID_MOD, i), *settings = item(ID_MOD_SETTINGS, i);
-        int s = state(row), disabled = mod->dll_missing;
-        int hot = !disabled && app.hover_param == i && app.press_id == ID_NONE &&
-                  (app.hover_id == ID_MOD || app.hover_id == ID_MOD_SETTINGS);
-        RECT whole = L(29, top, LW - 29, top + ROW);
-        if (hot || (s & ST_PRESSED))
-            fill(dc, whole, C_HOVER);
-        if (i < app.mod_count - 1) {
-            RECT rule = L(44, top + ROW - 1, LW - 44, top + ROW);
-            rule.bottom = rule.top + px();
-            fill(dc, rule, C_EDGE);
-        }
-        checkbox(dc, L(46, top + 17, 66, top + 37), mod->enabled, hot && app.hover_id == ID_MOD, disabled);
-
-        int name_right = settings ? LW - 42 - 100 - 12 : LW - 42;
-        RECT name = L(80, top + 9, name_right, top + 35);
-        COLORREF ink = disabled ? C_MUTED : mod->enabled ? C_CREAM : C_DIM;
-        text(dc, f_name, ink, LOCAL(mod->name), name, DT_LEFT | DT_BOTTOM | DT_SINGLELINE | DT_END_ELLIPSIS);
-        if (mod->version[0]) {
-            RECT version = name;
-            version.left += text_width(dc, f_name, LOCAL(mod->name)) + S(10);
-            version.bottom -= S(3);
-            if (version.left < version.right)
-                text(dc, f_version, C_MUTED, mod->version, version, DT_LEFT | DT_BOTTOM | DT_SINGLELINE);
-        }
-
+        const Item *tick = item(ID_MOD, i), *open = item(ID_MOD_PAGE, i);
+        int disabled = mod->dll_missing, hot = hot_on(ID_MOD, ID_MOD_PAGE, i);
+        RECT row = L(18, top, SB - 8, top + NAV_ROW);
+        nav_row(dc, row, app.page == i, hot || (state(open) & ST_PRESSED));
+        checkbox(dc, L(28, top + 14, 48, top + 34), mod->enabled, hot && app.hover_id == ID_MOD, disabled);
+        COLORREF name_ink = disabled ? C_MUTED : mod->enabled ? C_CREAM : C_DIM;
+        text(dc, f_nav, name_ink, LOCAL(mod->name), L(60, top + 6, SB - 16, top + 27),
+             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
         WCHAR warning[240];
         mod_warning(mod, warning);
-        text(dc, f_small, disabled ? C_MUTED : C_DIM, LOCAL(mod->description),
-             L(80, top + 37, LW - 42, warning[0] ? top + 55 : top + 74), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-        if (warning[0])
-            text(dc, f_small, C_WARN, warning, L(80, top + 54, LW - 42, top + 73), DT_LEFT | DT_SINGLELINE | DT_END_ELLIPSIS);
-        button(dc, settings, T(T_SETTINGS), 0, f_button);
-        if (s & ST_FOCUS)
-            frame(dc, inset(whole, S(3)), C_DIM);
+        text(dc, f_small, warning[0] ? C_WARN : C_MUTED, warning[0] ? warning : mod->version,
+             L(60, top + 27, SB - 16, top + 44), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        if (state(tick) & ST_FOCUS)
+            frame(dc, L(25, top + 11, 51, top + 37), C_DIM);
+        if (state(open) & ST_FOCUS)
+            frame(dc, inset(row, S(2)), C_DIM);
     }
     RestoreDC(dc, saved);
-
     if (app.scroll_max > 0) {
-        int track = LIST_BOTTOM - LIST_TOP, content = app.mod_count * ROW;
+        int track = LIST_BOTTOM - LIST_TOP, content = app.mod_count * NAV_ROW;
         int thumb = track * track / content, at = LIST_TOP + (track - thumb) * app.scroll / app.scroll_max;
-        fill(dc, L(LW - 35, at + 4, LW - 32, at + thumb - 4), C_GOLD_DARK);
+        fill(dc, L(SB - 6, at + 4, SB - 3, at + thumb - 4), C_GOLD_DARK);
     }
-}
+    link(dc, item(ID_OPEN_MODS, 0), T(T_OPEN_MODS));
 
-static void paint_footer(HDC dc)
-{
+    /* What happened, and Play. */
     const WCHAR *status = app.status;
     int kind = app.status_kind;
     if (!status[0] && !app.game_ok && !app.detecting && !app.launching) {
         status = T(T_NEED_GAME);
         kind = STATUS_INFO;
     }
-    COLORREF ink = kind == STATUS_ERROR ? C_BAD : kind == STATUS_WARN ? C_WARN : C_DIM;
-    text(dc, f_small, ink, status, L(32, 480, LW - 28 - 200 - 20, 516), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+    if (status[0]) {
+        int width = S(SB - 18) - S(28), bottom = S(PLAY_TOP - 12 - (app.status_log[0] ? 26 : 0));
+        int h = text_height(f_small, status, width);
+        RECT r = {S(28), bottom - h, S(28) + width, bottom};
+        text(dc, f_small, kind == STATUS_ERROR ? C_BAD : kind == STATUS_WARN ? C_WARN : C_DIM, status, r,
+             DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+    }
     link(dc, item(ID_OPEN_LOG, 0), T(T_OPEN_LOG));
-    link(dc, item(ID_OPEN_MODS, 0), T(T_OPEN_MODS));
     button(dc, item(ID_PLAY, 0), T(app.launching ? T_STARTING : T_PLAY), 1, f_play);
 }
 
-static void paint_chooser(HDC dc)
-{
-    int top, height;
-    chooser_box(&top, &height);
-    ornate(dc, L(70, top, LW - 70, top + height), C_OVERLAY);
-    text(dc, f_panel_title, C_GOLD, T(T_CHOOSE_TITLE), L(94, top + 18, LW - 94, top + 48), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    text(dc, f_small, C_DIM, T(app.chooser_hint), L(94, top + 50, LW - 94, top + 72), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+/* -- The pages -- */
 
-    int y = top + 84;
-    if (!app.choice_count)
-        text(dc, f_small, C_DIM, T(app.detecting ? T_LOOKING : T_CHOOSE_NONE), L(94, y, LW - 94, y + 42),
-             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    for (int i = 0; i < app.choice_count; i++) {
-        const Item *it = item(ID_INSTALL, i);
-        int s = state(it), current = app.game_ok && str_same_i(app.choices[i], app.game);
-        RECT row = it->rect;
-        if (s & (ST_HOVER | ST_PRESSED))
-            fill(dc, row, C_HOVER);
-        frame(dc, row, (s & ST_HOVER) ? C_GOLD_MID : C_EDGE);
-        if (current)
-            text(dc, f_check, C_GOOD, L"a", L(94, y + i * 46 + 10, 116, y + i * 46 + 32), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-        text(dc, f_body, C_CREAM, app.choices[i], L(124, y + i * 46, LW - 98, y + i * 46 + 42),
-             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
-        focus_ring(dc, row, s);
+static void page_header(HDC dc, const WCHAR *title, int title_right, const WCHAR *line, const WCHAR *warning)
+{
+    text(dc, f_page, C_GOLD, title, L(PX0, 40, title_right, 84), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    text(dc, f_small, C_MUTED, line, L(PX0, 84, PX1, 104), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (warning && warning[0])
+        text(dc, f_small, C_WARN, warning, L(PX0, 104, PX1, 122), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    hline(dc, S(PX0), S(PAGE_TOP - 6), S(PX1), C_EDGE);
+}
+
+static void paint_game_page(HDC dc)
+{
+    page_header(dc, T(T_GAME_PAGE), PX1, T(T_GAME_ABOUT), NULL);
+
+    section(dc, T(T_SECTION_FOLDER), PX0, 150, PX1);
+    RECT panel = L(PX0, 170, PX1, 242);
+    fill(dc, panel, C_PANEL);
+    frame(dc, panel, C_EDGE);
+    int right = PX1 - 16 - 132 - 16;
+    RECT glyph = L(PX0 + 12, 190, PX0 + 44, 222);
+    if (app.game_ok) {
+        WCHAR version[160];
+        text(dc, f_status, C_GOOD, L"a", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        text(dc, f_body, C_CREAM, app.game, L(PX0 + 56, 184, right, 206), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+        if (app.game_version[0]) {
+            wsprintfW(version, T(T_VERSION_KNOWN), app.game_version);
+            text(dc, f_small, C_DIM, version, L(PX0 + 56, 207, right, 226), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        } else {
+            text(dc, f_small, C_WARN, T(T_VERSION_UNKNOWN), L(PX0 + 56, 206, right, 240), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+        }
+    } else if (app.detecting) {
+        text(dc, f_body, C_DIM, T(T_LOOKING), L(PX0 + 56, 184, right, 228), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    } else {
+        text(dc, f_bang, C_WARN, L"!", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        text(dc, f_body, C_CREAM, T(T_NOT_FOUND), L(PX0 + 56, 178, right, 200), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        text(dc, f_small, C_DIM, T(T_NOT_FOUND_HINT), L(PX0 + 56, 201, right, 240), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
     }
-    y += chooser_rows() * 46 + 6;
-    if (app.chooser_error[0]) {
-        text(dc, f_small, C_WARN, app.chooser_error, L(94, y, LW - 94, y + 36), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-        y += 40;
+    button(dc, item(ID_CHANGE, 0), T(app.game_ok ? T_CHANGE : T_FIND_GAME), !app.game_ok, f_button);
+    if (app.game_ok)
+        text(dc, f_small, C_MUTED, T(T_DROP_TIP), L(PX0, 250, PX1, 270), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+    section(dc, T(T_SECTION_STARTS), PX0, 296, PX1);
+    int y = 324, any = 0;
+    for (int m = 0; m < app.mod_count && y < 500; m++) {
+        const Mod *mod = &app.mods[m];
+        if (!mod->enabled || mod->dll_missing)
+            continue;
+        diamond(dc, S(PX0 + 5), S(y + 11), S(4), C_GOLD_MID);
+        RECT name = L(PX0 + 22, y, PX1, y + 22);
+        text(dc, f_strong, C_CREAM, LOCAL(mod->name), name, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        name.left += text_width(dc, f_strong, LOCAL(mod->name)) + S(10);
+        if (name.left < name.right)
+            text(dc, f_small, C_MUTED, mod->version, name, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+        y += 30;
+        any = 1;
     }
-    text(dc, f_small, C_MUTED, T(T_DROP_TIP), L(94, y, LW - 94, y + 36), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-    button(dc, item(ID_BROWSE, 0), T(T_BROWSE), 0, f_button);
-    button(dc, item(ID_CANCEL, 0), T(T_CANCEL), 0, f_button);
+    if (!any) {
+        text(dc, f_small, C_DIM, T(T_STARTS_NONE), L(PX0, y, PX1, y + 22), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+        y += 30;
+    }
+    text(dc, f_small, C_MUTED, T(T_GAME_HINT), L(PX0, y + 14, PX1, y + 54), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
 }
 
 static void resolution_text(int w, int h, WCHAR *out)
@@ -774,58 +1068,152 @@ static void resolution_text(int w, int h, WCHAR *out)
         wsprintfW(out, T(T_RES_VALUE), w, h);
 }
 
-static void paint_settings(HDC dc)
+static void paint_option(HDC dc, const Mod *mod, int o)
 {
-    const Mod *mod = &app.mods[app.settings_mod];
-    int top, height;
-    settings_box(&top, &height);
-    ornate(dc, L(50, top, LW - 50, top + height), C_OVERLAY);
-    text(dc, f_panel_title, C_GOLD, LOCAL(mod->name), L(74, top + 18, LW - 74, top + 48), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    text(dc, f_small, C_DIM, T(T_SETTINGS_OF), L(74, top + 50, LW - 74, top + 70), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
-    RECT rule = L(74, top + 82, LW - 74, top + 82);
-    rule.bottom = rule.top + px();
-    fill(dc, rule, C_EDGE);
-
-    int y = top + 96;
-    for (int o = 0; o < mod->option_count; o++) {
-        const ModOption *option = &mod->options[o];
-        if (option->type == OPTION_TOGGLE) {
-            const Item *it = item(ID_TOGGLE, o);
-            int s = state(it);
-            if (s & (ST_HOVER | ST_PRESSED))
-                fill(dc, it->rect, C_HOVER);
-            checkbox(dc, L(76, y + 10, 96, y + 30), app.value_a[o], s & ST_HOVER, 0);
-            text(dc, f_body, C_CREAM, LOCAL(option->label), L(110, y + 8, LW - 76, y + 31), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-            text(dc, f_small, C_DIM, LOCAL(option->hint), L(110, y + 32, LW - 76, y + 70), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-            focus_ring(dc, it->rect, s);
-        } else if (option->type == OPTION_HOTKEYS) {
-            text(dc, f_body, C_CREAM, LOCAL(option->label), L(76, y + 8, LW - 74 - 140, y + 40),
-                 DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-            text(dc, f_small, C_DIM, LOCAL(option->hint), L(76, y + 40, LW - 76, y + 76), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-            button(dc, item(ID_HK_OPEN, o), T(T_CHANGE_KEYS), 0, f_button);
-        } else {
-            WCHAR value[80];
-            const Item *box = item(ID_CYCLE, o);
-            int s = state(box);
-            text(dc, f_body, C_CREAM, LOCAL(option->label), L(76, y + 6, LW - 74 - 280, y + 40), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-            arrow(dc, item(ID_PREV, o), L"3");
-            arrow(dc, item(ID_NEXT, o), L"4");
-            fill(dc, box->rect, HEX(0x0A0D11));
-            RECT edge_top = box->rect, edge_bottom = box->rect;
-            edge_top.bottom = edge_top.top + px();
-            edge_bottom.top = edge_bottom.bottom - px();
-            fill(dc, edge_top, (s & (ST_HOVER | ST_FOCUS)) ? C_GOLD : C_GOLD_MID);
-            fill(dc, edge_bottom, (s & (ST_HOVER | ST_FOCUS)) ? C_GOLD : C_GOLD_MID);
-            resolution_text(app.value_a[o], app.value_b[o], value);
-            text(dc, f_body, C_CREAM, value, box->rect, DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-            focus_ring(dc, box->rect, s);
-            text(dc, f_small, C_DIM, LOCAL(option->hint), L(76, y + 48, LW - 76, y + 86), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-        }
-        y += option_height(option);
+    const ModOption *option = &mod->options[o];
+    RECT row = option_row(o);
+    int left = option_text_left(), right = option_text_right(option), mid = (row.top + row.bottom) / 2;
+    RECT label = {left, row.top + S(16), right, row.top + S(16 + 22)};
+    if (!pg.hint_h[o]) {
+        label.top = mid - S(11);
+        label.bottom = mid + S(11);
     }
-    link(dc, item(ID_DEFAULTS, 0), T(T_DEFAULTS));
+    RECT hint = {left, label.bottom + S(3), right, label.bottom + S(3) + pg.hint_h[o]};
+
+    if (option->type == OPTION_TOGGLE) {
+        const Item *it = item(ID_TOGGLE, o);
+        int s = state(it), on = app.value_a[o];
+        if (s & (ST_HOVER | ST_PRESSED)) {
+            RECT lit = {row.left, row.top + px(), row.right, row.bottom - (pg.last[o] ? px() : 0)};
+            fill(dc, lit, C_HOVER);
+        }
+        RECT sw = option_control(option, o, 0);
+        RECT word = {sw.left - S(70), sw.top - S(4), sw.left - S(10), sw.bottom + S(4)};
+        text(dc, f_small, on ? C_CREAM : C_MUTED, T(on ? T_ON : T_OFF), word, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+        toggle_switch(dc, sw, on, s & ST_HOVER, 0);
+        if (s & ST_FOCUS)
+            frame(dc, inset(row, S(3)), C_DIM);
+    } else if (option->type == OPTION_HOTKEYS) {
+        button_at(dc, item(ID_HK_OPEN, o), option_control(option, o, 0), T(T_CHANGE_KEYS), 0, f_button);
+    } else {
+        WCHAR value[80];
+        resolution_text(app.value_a[o], app.value_b[o], value);
+        arrow_at(dc, item(ID_PREV, o), option_control(option, o, -1), L"3");
+        arrow_at(dc, item(ID_NEXT, o), option_control(option, o, 1), L"4");
+        value_box(dc, item(ID_CYCLE, o), option_control(option, o, 0), value, f_body);
+    }
+    text(dc, f_body, C_CREAM, LOCAL(option->label), label, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (pg.hint_h[o])
+        text(dc, f_small, C_DIM, LOCAL(option->hint), hint, DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+}
+
+static void paint_mod_page(HDC dc)
+{
+    const Mod *mod = &app.mods[app.page];
+    WCHAR line[160], part[80], warning[240];
+    line[0] = 0;
+    if (mod->version[0])
+        wsprintfW(line, T(T_MOD_VERSION), mod->version);
+    if (mod->game_version[0]) {
+        wsprintfW(part, T(T_MOD_GAME), mod->game_version);
+        if (line[0])
+            str_append(line, L"  \x00B7  ", 160);
+        str_append(line, part, 160);
+    }
+    mod_warning(mod, warning);
+    page_header(dc, LOCAL(mod->name), PX1 - 210, line, warning);
+
+    const Item *use = item(ID_MOD_ENABLE, 0);
+    int s = state(use), on = mod->enabled && !mod->dll_missing;
+    RECT sw = L(PX1 - 44, 51, PX1, 73);
+    text(dc, f_small, on ? C_CREAM : C_DIM, T(T_USE_MOD), L(PX1 - 200, 48, PX1 - 56, 76), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
+    toggle_switch(dc, sw, mod->enabled, s & ST_HOVER, mod->dll_missing);
+    focus_ring(dc, use->rect, s);
+
+    RECT v = app.page_view;
+    int saved = SaveDC(dc);
+    IntersectClipRect(dc, v.left, v.top, v.right, v.bottom);
+    RECT desc = {S(PX0), page_y(pg.desc), S(PX1), page_y(pg.desc) + pg.desc_h};
+    text(dc, f_body, C_DIM, LOCAL(mod->description), desc, DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+
+    for (int o = 0; o < mod->option_count; o++) {
+        if (pg.head[o] >= 0) {
+            section_at(dc, group_name(&mod->options[o]), S(PX0), page_y(pg.head[o]), S(PX1));
+            int last = o;
+            while (!pg.last[last])
+                last++;
+            RECT panel = {S(PX0), page_y(pg.row[o]), S(PX1), page_y(pg.row[last] + pg.row_h[last])};
+            fill(dc, panel, C_PANEL);
+            frame(dc, panel, C_EDGE);
+        } else {
+            hline(dc, S(PX0 + 20), page_y(pg.row[o]), S(PX1 - 20), C_EDGE);
+        }
+        paint_option(dc, mod, o);
+    }
+    if (pg.defaults >= 0)
+        link_at(dc, item(ID_DEFAULTS, 0), page_link(pg.defaults, T(T_DEFAULTS)), T(T_DEFAULTS));
+
+    if (pg.features >= 0) {
+        section_at(dc, T(T_SECTION_FEATURES), S(PX0), page_y(pg.features), S(PX1));
+        for (int i = 0; i < mod->feature_count; i++) {
+            const ModFeature *f = &mod->features[i];
+            int top = page_y(pg.feature[i]);
+            diamond(dc, S(PX0) + S(5), top + S(11), S(4), C_GOLD_MID);
+            RECT title = {feature_left(), top, S(PX1), top + S(22)};
+            text(dc, f_strong, C_CREAM, LOCAL(f->title), title, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+            RECT body = {feature_left(), top + S(24), S(PX1), top + S(24) + pg.feature_h[i]};
+            text(dc, f_small, C_DIM, LOCAL(f->text), body, DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+        }
+    }
+    link_at(dc, item(ID_MOD_FOLDER, 0), page_link(pg.folder, T(T_OPEN_MOD_FOLDER)), T(T_OPEN_MOD_FOLDER));
+    RestoreDC(dc, saved);
+
+    if (app.page_scroll_max > 0) {
+        int track = v.bottom - v.top, content = track + app.page_scroll_max;
+        int thumb = track * track / content;
+        if (thumb < S(24))
+            thumb = S(24);
+        int at = v.top + (track - thumb) * app.page_scroll / app.page_scroll_max;
+        RECT bar = {S(PX1 + 12), at + S(4), S(PX1 + 15), at + thumb - S(4)};
+        fill(dc, bar, C_GOLD_DARK);
+    }
+}
+
+/* -- The folder chooser -- */
+
+static void paint_chooser(HDC dc)
+{
+    int top, height;
+    chooser_box(&top, &height);
+    ornate(dc, L(CH_L, top, CH_R, top + height), C_OVERLAY);
+    text(dc, f_panel_title, C_GOLD, T(T_CHOOSE_TITLE), L(CH_L + 24, top + 18, CH_R - 24, top + 48), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    text(dc, f_small, C_DIM, T(app.chooser_hint), L(CH_L + 24, top + 50, CH_R - 24, top + 72), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+
+    int y = top + 84;
+    if (!app.choice_count)
+        text(dc, f_small, C_DIM, T(app.detecting ? T_LOOKING : T_CHOOSE_NONE), L(CH_L + 24, y, CH_R - 24, y + 42),
+             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    for (int i = 0; i < app.choice_count; i++) {
+        const Item *it = item(ID_INSTALL, i);
+        int s = state(it), current = app.game_ok && str_same_i(app.choices[i], app.game);
+        RECT row = it->rect;
+        if (s & (ST_HOVER | ST_PRESSED))
+            fill(dc, row, C_HOVER);
+        frame(dc, row, (s & ST_HOVER) ? C_GOLD_MID : C_EDGE);
+        if (current)
+            text(dc, f_check, C_GOOD, L"a", L(CH_L + 24, y + i * 46 + 10, CH_L + 46, y + i * 46 + 32), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        text(dc, f_body, C_CREAM, app.choices[i], L(CH_L + 54, y + i * 46, CH_R - 28, y + i * 46 + 42),
+             DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_PATH_ELLIPSIS);
+        focus_ring(dc, row, s);
+    }
+    y += chooser_rows() * 46 + 6;
+    if (app.chooser_error[0]) {
+        text(dc, f_small, C_WARN, app.chooser_error, L(CH_L + 24, y, CH_R - 24, y + 36), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+        y += 40;
+    }
+    text(dc, f_small, C_MUTED, T(T_DROP_TIP), L(CH_L + 24, y, CH_R - 24, y + 36), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+    button(dc, item(ID_BROWSE, 0), T(T_BROWSE), 0, f_button);
     button(dc, item(ID_CANCEL, 0), T(T_CANCEL), 0, f_button);
-    button(dc, item(ID_SAVE, 0), T(T_SAVE), 1, f_button);
 }
 
 /* ---- The key editor ------------------------------------------------------------------------ */
@@ -841,10 +1229,10 @@ static void paint_hotkey_row(HDC dc, int i, int top)
     const Item *row = item(ID_HK_KEY, i), *reset = item(ID_HK_RESET, i), *clear = item(ID_HK_CLEAR, i);
     int busy = app.hk_capture == i || app.hk_pending == i;
     int hot = app.hover_param == i && (app.hover_id == ID_HK_KEY || app.hover_id == ID_HK_RESET || app.hover_id == ID_HK_CLEAR);
-    RECT whole = L(28, top, LW - 36, top + HK_ROW);
+    RECT whole = L(HK_L + 12, top, HK_R - 20, top + HK_ROW);
     if (hot || busy)
         fill(dc, whole, C_HOVER);
-    text(dc, f_body, key_changed(h) ? C_CREAM : C_DIM, LOCAL(h->label), L(40, top, HK_KEY_LEFT - 14, top + HK_ROW),
+    text(dc, f_body, key_changed(h) ? C_CREAM : C_DIM, LOCAL(h->label), L(HK_L + 24, top, HK_KEY_LEFT - 14, top + HK_ROW),
          DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (key_changed(h))
         diamond(dc, S(HK_KEY_LEFT - 7), S(top + HK_ROW / 2), S(3), C_GOLD);
@@ -930,8 +1318,8 @@ static void hotkey_info(WCHAR *out, COLORREF *ink)
 
 static void paint_hotkeys(HDC dc)
 {
-    ornate(dc, L(16, HK_TOP, LW - 16, HK_BOTTOM), C_OVERLAY);
-    text(dc, f_panel_title, C_GOLD, T(T_HK_TITLE), L(36, HK_TOP + 12, 360, HK_TOP + 42), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
+    ornate(dc, L(HK_L, HK_TOP, HK_R, HK_BOTTOM), C_OVERLAY);
+    text(dc, f_panel_title, C_GOLD, T(T_HK_TITLE), L(HK_L + 20, HK_TOP + 12, HK_R - 280, HK_TOP + 42), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     link(dc, item(ID_HK_SHEET, 0), T(T_HK_SHEET));
 
     const Item *search = item(ID_HK_SEARCH, 0);
@@ -950,10 +1338,8 @@ static void paint_hotkeys(HDC dc)
         RECT caret = {x, field.top + S(7), x + px(), field.bottom - S(7)};
         fill(dc, clip(caret, field), C_CREAM);
     }
-    text(dc, f_small, C_DIM, T(T_HK_HELP), L(36, HK_TOP + 48, LW - 32, HK_TOP + 84), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
-    RECT rule = L(36, HK_LIST_TOP - 4, LW - 36, HK_LIST_TOP - 4);
-    rule.bottom = rule.top + px();
-    fill(dc, rule, C_EDGE);
+    text(dc, f_small, C_DIM, T(T_HK_HELP), L(HK_L + 20, HK_TOP + 48, HK_R - 16, HK_TOP + 84), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
+    hline(dc, S(HK_L + 20), S(HK_LIST_TOP - 4), S(HK_R - 20), C_EDGE);
 
     int saved = SaveDC(dc);
     IntersectClipRect(dc, app.hk_list.left, app.hk_list.top, app.hk_list.right, app.hk_list.bottom);
@@ -966,14 +1352,12 @@ static void paint_hotkeys(HDC dc)
             continue;
         }
         const WCHAR *name = LOCAL(app.hk_group[app.hk_row_group[r]]);
-        RECT head = L(36, top + 8, LW - 44, top + HK_HEAD);
+        RECT head = L(HK_L + 20, top + 8, HK_R - 28, top + HK_HEAD);
         SetTextCharacterExtra(dc, S(1));
         text(dc, f_section, C_GOLD, name, head, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
         SetTextCharacterExtra(dc, 0);
         int w = text_width(dc, f_section, name) + lstrlenW(name) * S(1);
-        int y = (head.top + head.bottom) / 2;
-        RECT line = {head.left + w + S(8), y, head.right, y + px()};
-        fill(dc, line, C_EDGE);
+        hline(dc, head.left + w + S(8), (head.top + head.bottom) / 2, head.right, C_EDGE);
     }
     RestoreDC(dc, saved);
     if (app.hk_scroll_max > 0) {
@@ -982,36 +1366,24 @@ static void paint_hotkeys(HDC dc)
         if (thumb < 24)
             thumb = 24;
         int at = HK_LIST_TOP + (track - thumb) * app.hk_scroll / app.hk_scroll_max;
-        fill(dc, L(LW - 33, at + 2, LW - 30, at + thumb - 2), C_GOLD_DARK);
+        fill(dc, L(HK_R - 17, at + 2, HK_R - 14, at + thumb - 2), C_GOLD_DARK);
     }
-    RECT under = L(36, HK_LIST_BOTTOM + 2, LW - 36, HK_LIST_BOTTOM + 2);
-    under.bottom = under.top + px();
-    fill(dc, under, C_EDGE);
+    hline(dc, S(HK_L + 20), S(HK_LIST_BOTTOM + 2), S(HK_R - 20), C_EDGE);
 
     WCHAR info[400];
     COLORREF ink;
     hotkey_info(info, &ink);
     int info_top = HK_LIST_BOTTOM + 6;
-    text(dc, f_small, ink, info, L(36, info_top, LW - 32, info_top + (app.hk_pending >= 0 ? 32 : 56)),
+    text(dc, f_small, ink, info, L(HK_L + 20, info_top, HK_R - 16, info_top + (app.hk_pending >= 0 ? 32 : 56)),
          DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL | DT_END_ELLIPSIS);
     button(dc, item(ID_HK_SWAP, 0), T(T_HK_SWAP), 0, f_button);
     button(dc, item(ID_HK_TAKE, 0), T(T_HK_TAKE), 0, f_button);
     button(dc, item(ID_HK_KEEP, 0), T(T_HK_KEEP), 0, f_button);
 
-    const Item *box = item(ID_HK_PRESET, 0);
-    arrow(dc, item(ID_HK_PRESET_PREV, 0), L"3");
-    arrow(dc, item(ID_HK_PRESET_NEXT, 0), L"4");
-    int s = state(box);
-    fill(dc, box->rect, HEX(0x0A0D11));
-    RECT edge_top = box->rect, edge_bottom = box->rect;
-    edge_top.bottom = edge_top.top + px();
-    edge_bottom.top = edge_bottom.bottom - px();
-    fill(dc, edge_top, (s & (ST_HOVER | ST_FOCUS)) ? C_GOLD : C_GOLD_MID);
-    fill(dc, edge_bottom, (s & (ST_HOVER | ST_FOCUS)) ? C_GOLD : C_GOLD_MID);
-    if (app.hk_preset_count)
-        text(dc, f_small, C_CREAM, LOCAL(app.hk_presets[app.hk_preset].name), inset(box->rect, S(6)),
-             DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    focus_ring(dc, box->rect, s);
+    const Item *preset = item(ID_HK_PRESET, 0);
+    arrow_at(dc, item(ID_HK_PRESET_PREV, 0), item(ID_HK_PRESET_PREV, 0)->rect, L"3");
+    arrow_at(dc, item(ID_HK_PRESET_NEXT, 0), item(ID_HK_PRESET_NEXT, 0)->rect, L"4");
+    value_box(dc, preset, preset->rect, app.hk_preset_count ? LOCAL(app.hk_presets[app.hk_preset].name) : L"", f_small);
     button(dc, item(ID_HK_APPLY, 0), T(T_HK_APPLY), 0, f_button);
     button(dc, item(ID_CANCEL, 0), T(T_CANCEL), 0, f_button);
     button(dc, item(ID_SAVE, 0), T(T_SAVE), 1, f_button);
@@ -1021,18 +1393,18 @@ void ui_paint(HDC dc, DWORD *pixels, int width, int height)
 {
     SetBkMode(dc, TRANSPARENT);
     paint_frame(dc, width, height);
-    paint_game(dc);
-    paint_mods(dc);
-    paint_footer(dc);
+    paint_sidebar(dc);
+    if (app.page >= 0)
+        paint_mod_page(dc);
+    else
+        paint_game_page(dc);
     if (app.overlay != OVERLAY_NONE) {
         GdiFlush();
         darken(pixels, width * height);
         if (app.overlay == OVERLAY_CHOOSER)
             paint_chooser(dc);
-        else if (app.overlay == OVERLAY_HOTKEYS)
-            paint_hotkeys(dc);
         else
-            paint_settings(dc);
+            paint_hotkeys(dc);
     }
     paint_caption(dc);
 }

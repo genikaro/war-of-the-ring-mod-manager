@@ -30,9 +30,10 @@ install places. If it finds several copies it asks which one; if it finds none, 
 **Find game…** or drop `Rings.exe` or the game's shortcut onto the window. Picking the folder
 above or below the game folder works too.
 
-Tick the mods you want (the choice is kept at once), press **Settings** to change a mod's
-options, and **Play**. The launcher closes when the game has started. It keeps its choices in
-`ModManager.ini` next to it; nothing in the game folder is changed.
+Tick the mods you want in the list on the left (the choice is kept at once) and press **Play**.
+Click a mod's name for its page: what it does, and its settings, which are saved as you change
+them. The launcher closes when the game has started. It keeps its choices in `ModManager.ini`
+next to it; nothing in the game folder is changed.
 
 ## Layout
 
@@ -50,11 +51,12 @@ What the mod manager reads from each mod folder:
 
 | Key | Meaning |
 | --- | --- |
-| `name`, `description` | Shown in the list. A string, or `{"en": "…", "ru": "…"}`. |
+| `name`, `description` | Shown in the list and on the mod's page. A string, or `{"en": "…", "ru": "…"}`, as every text here. |
 | `version` | Shown next to the name. |
 | `game.version` | The `Rings.exe` build the mod was made for; the list warns when the game is a different known build. |
 | `dll`, `settings` | The mod's DLL and its `.ini`, both in the mod's folder. The DLL's log is its name with `.log`. |
-| `options` | What the Settings window shows, written to the `.ini`. Each one is a `toggle` (`section`, `key`, `default`), a `resolution` (`section`, `width`, `height`; 0 × 0 means the desktop's) or `hotkeys` (`keys`: the mod's `hotkeys.json`, which opens the key editor; see `launcher/hotkeys.c`), with a `label` and a `hint`. |
+| `options` | The settings on the mod's page, written to the `.ini` as they are changed. Each one is a `toggle` (`section`, `key`, `default`), a `resolution` (`section`, `width`, `height`; 0 × 0 means the desktop's) or `hotkeys` (`keys`: the mod's `hotkeys.json`, which opens the key editor; see `launcher/hotkeys.c`), with a `label`, a `hint` and an optional `group`: the heading of the panel it is in, shared by the options after it with the same `group`. |
+| `features` | What the mod does, listed on its page: each a `title` and a `text`. |
 
 ## Building
 

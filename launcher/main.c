@@ -156,7 +156,7 @@ static void detection_done(void)
     }
 }
 
-/* ---- Settings ------------------------------------------------------------------------------ */
+/* ---- A mod's page and its settings --------------------------------------------------------- */
 
 static void add_mode(int w, int h)
 {
@@ -201,10 +201,12 @@ static void list_modes(void)
         }
 }
 
-static void open_settings(int m)
+static void open_page(int m)
 {
     const Mod *mod = &app.mods[m];
-    app.settings_mod = m;
+    if (app.page != m)
+        app.page_scroll = 0;
+    app.page = m;
     list_modes();
     for (int o = 0; o < mod->option_count; o++) {
         option_read(mod, &mod->options[o], &app.value_a[o], &app.value_b[o]);
@@ -214,7 +216,19 @@ static void open_settings(int m)
             add_mode(app.value_a[o], app.value_b[o]);
         }
     }
-    open_overlay(OVERLAY_SETTINGS);
+}
+
+/* Each change is written to the mod's .ini at once. */
+static void save_option(int o)
+{
+    const Mod *mod = &app.mods[app.page];
+    option_write(mod, &mod->options[o], app.value_a[o], app.value_b[o]);
+}
+
+static void toggle_mod(int m)
+{
+    app.mods[m].enabled = !app.mods[m].enabled;
+    ini_write(L"Mods", app.mods[m].id, app.mods[m].enabled ? L"1" : L"0");
 }
 
 static void cycle(int o, int step)
@@ -226,45 +240,37 @@ static void cycle(int o, int step)
     at = (at + step + app.mode_count) % app.mode_count;
     app.value_a[o] = app.mode_w[at];
     app.value_b[o] = app.mode_h[at];
+    save_option(o);
 }
 
 static void settings_defaults(void)
 {
-    const Mod *mod = &app.mods[app.settings_mod];
+    const Mod *mod = &app.mods[app.page];
     for (int o = 0; o < mod->option_count; o++) {
         app.value_a[o] = mod->options[o].type == OPTION_TOGGLE ? mod->options[o].fallback != 0 : 0;
         app.value_b[o] = 0;
+        save_option(o);
     }
-}
-
-static void settings_save(void)
-{
-    const Mod *mod = &app.mods[app.settings_mod];
-    for (int o = 0; o < mod->option_count; o++)
-        option_write(mod, &mod->options[o], app.value_a[o], app.value_b[o]);
-    close_overlay();
 }
 
 /* ---- The key editor ------------------------------------------------------------------------ */
 
 static void open_hotkeys(int o)
 {
-    const Mod *mod = &app.mods[app.settings_mod];
+    const Mod *mod = &app.mods[app.page];
     app.hk_option = o;
     hk_open(mod, &mod->options[o]);
-    app.overlay = OVERLAY_HOTKEYS;
+    open_overlay(OVERLAY_HOTKEYS);
     app.focus_id = ID_HK_SEARCH;
     app.focus_param = 0;
-    app.press_id = ID_NONE;
 }
 
 static void close_hotkeys(void)
 {
     app.hk_capture = app.hk_pending = -1;
-    app.overlay = OVERLAY_SETTINGS;
+    close_overlay();
     app.focus_id = ID_HK_OPEN;
     app.focus_param = app.hk_option;
-    app.press_id = ID_NONE;
 }
 
 static void hotkeys_save(void)
@@ -445,12 +451,20 @@ static void activate(int id, int param)
         else
             open_chooser(app.found, app.found_count, T_CHOOSE_HINT, 1);
         break;
-    case ID_MOD:
-        app.mods[param].enabled = !app.mods[param].enabled;
-        ini_write(L"Mods", app.mods[param].id, app.mods[param].enabled ? L"1" : L"0");
+    case ID_NAV_GAME:
+        app.page = PAGE_GAME;
         break;
-    case ID_MOD_SETTINGS:
-        open_settings(param);
+    case ID_MOD:
+        toggle_mod(param);
+        break;
+    case ID_MOD_ENABLE:
+        toggle_mod(app.page);
+        break;
+    case ID_MOD_PAGE:
+        open_page(param);
+        break;
+    case ID_MOD_FOLDER:
+        shell_open(app.mods[app.page].dir);
         break;
     case ID_OPEN_MODS:
         CreateDirectoryW(app.mods_dir, NULL);
@@ -478,6 +492,7 @@ static void activate(int id, int param)
         break;
     case ID_TOGGLE:
         app.value_a[param] = !app.value_a[param];
+        save_option(param);
         break;
     case ID_PREV:
         cycle(param, -1);
@@ -490,10 +505,7 @@ static void activate(int id, int param)
         settings_defaults();
         break;
     case ID_SAVE:
-        if (app.overlay == OVERLAY_HOTKEYS)
-            hotkeys_save();
-        else
-            settings_save();
+        hotkeys_save();
         break;
     case ID_HK_OPEN:
         open_hotkeys(param);
@@ -581,12 +593,7 @@ static void move_focus(int step)
     app.focus_id = it->id;
     app.focus_param = it->param;
     app.show_focus = 1;
-    if (it->id == ID_MOD || it->id == ID_MOD_SETTINGS)
-        ui_show_mod(it->param);
-    if (it->id == ID_HK_KEY)
-        for (int r = 0; r < app.hk_row_count; r++)
-            if (app.hk_row_key[r] == it->param)
-                ui_show_hotkey(r);
+    ui_reveal(it->id, it->param);
     redraw();
 }
 
@@ -664,7 +671,7 @@ static void key_down(WPARAM key)
             activate(app.focus_id, app.focus_param);
         else if (key == VK_RETURN && app.overlay == OVERLAY_NONE)
             activate(ID_PLAY, 0);
-        else if (key == VK_RETURN && (app.overlay == OVERLAY_SETTINGS || app.overlay == OVERLAY_HOTKEYS))
+        else if (key == VK_RETURN && app.overlay == OVERLAY_HOTKEYS)
             activate(ID_SAVE, 0);
         break;
     case VK_ESCAPE:
@@ -734,7 +741,7 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         POINT p = {(short)LOWORD(lparam), (short)HIWORD(lparam)};
         ScreenToClient(window, &p);
         const Item *it = hit(p.x, p.y);
-        if (where == HTCLIENT && p.y < ui_header_height() && (!it || it->id == ID_BACKDROP))
+        if (where == HTCLIENT && ui_drag_area(p.x, p.y) && (!it || it->id == ID_BACKDROP))
             return HTCAPTION;
         return where;
     }
@@ -807,14 +814,23 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
             InvalidateRect(window, NULL, FALSE);
         }
         return 0;
-    case WM_MOUSEWHEEL:
+    case WM_MOUSEWHEEL: {
+        /* The list or page under the pointer scrolls. */
+        POINT p = {(short)LOWORD(lparam), (short)HIWORD(lparam)};
+        int delta = (short)HIWORD(wparam);
+        ScreenToClient(window, &p);
         if (app.overlay == OVERLAY_HOTKEYS) {
-            hotkeys_scroll(-(short)HIWORD(wparam) * 78 / WHEEL_DELTA);
-        } else if (app.overlay == OVERLAY_NONE && app.scroll_max > 0) {
-            app.scroll -= (short)HIWORD(wparam) * 40 / WHEEL_DELTA;
+            hotkeys_scroll(-delta * 78 / WHEEL_DELTA);
+        } else if (app.overlay == OVERLAY_NONE) {
+            if (p.x >= app.mod_list.left && p.x < app.mod_list.right && p.y >= app.mod_list.top &&
+                p.y < app.mod_list.bottom)
+                app.scroll -= delta * 48 / WHEEL_DELTA;
+            else if (app.page != PAGE_GAME)
+                app.page_scroll -= delta * ui_scale(64) / WHEEL_DELTA;
             redraw();
         }
         return 0;
+    }
     case WM_KEYDOWN:
     case WM_SYSKEYDOWN:
         if (app.overlay == OVERLAY_HOTKEYS && app.hk_capture >= 0) {
@@ -848,8 +864,8 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         UINT got = DragQueryFileW(drop, 0, path, MAX_PATH);
         DragFinish(drop);
         if (got && !app.launching) {
-            if (app.overlay == OVERLAY_SETTINGS || app.overlay == OVERLAY_HOTKEYS)
-                close_overlay();
+            if (app.overlay == OVERLAY_HOTKEYS)
+                close_hotkeys();
             picked(path);
             redraw();
         }
@@ -894,6 +910,7 @@ static void load_state(void)
     GetPrivateProfileStringW(L"Interface", L"Language", L"", value, 8, app.ini);
     lang = str_same_i(value, L"ru") ? 1 : str_same_i(value, L"en") ? 0 : text_system_lang();
 
+    app.page = PAGE_GAME;
     app.mod_count = mods_scan(app.mods_dir, app.mods, MAX_MODS);
     for (int m = 0; m < app.mod_count; m++)
         app.mods[m].enabled = GetPrivateProfileIntW(L"Mods", app.mods[m].id, 1, app.ini) != 0;

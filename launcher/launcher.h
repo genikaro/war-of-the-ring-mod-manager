@@ -1,6 +1,7 @@
 /*
  * ModManager.exe - the window players start: it finds the game folder, lists the mods with a
- * tick box each, edits a mod's settings and starts the game with the ticked mods (launch.c).
+ * tick box each, gives each mod a page with what it does and its settings, and starts the game
+ * with the ticked mods (launch.c).
  *
  * Everything is drawn by hand with GDI in the game's dark and gold, and like the rest of the
  * project it uses no C runtime. The launcher keeps its own state in ModManager.ini next to the
@@ -17,6 +18,7 @@
 #define LANGS 2                 /* 0 = English, 1 = Russian */
 #define MAX_MODS WOTR_MAX_MODS
 #define MAX_OPTIONS 8
+#define MAX_FEATURES 10
 #define MAX_INSTALLS 8
 #define MAX_MODES 40
 #define MAX_ITEMS 192
@@ -27,11 +29,14 @@ enum {
     T_WINDOW_TITLE, T_TITLE, T_SUBTITLE, T_SECTION_GAME, T_SECTION_MODS,
     T_CHANGE, T_FIND_GAME, T_LOOKING, T_NOT_FOUND, T_NOT_FOUND_HINT,
     T_VERSION_KNOWN, T_VERSION_UNKNOWN,
-    T_PLAY, T_STARTING, T_SETTINGS, T_OPEN_MODS, T_OPEN_LOG,
+    T_PLAY, T_STARTING, T_OPEN_MODS, T_OPEN_LOG,
     T_NO_MODS, T_DLL_MISSING, T_MADE_FOR,
+    T_GAME_PAGE, T_GAME_ABOUT, T_SECTION_FOLDER, T_SECTION_STARTS, T_STARTS_NONE, T_GAME_HINT,
+    T_MOD_VERSION, T_MOD_GAME, T_USE_MOD, T_ON, T_OFF, T_SECTION_SETTINGS, T_SECTION_FEATURES,
+    T_OPEN_MOD_FOLDER,
     T_CHOOSE_TITLE, T_CHOOSE_HINT, T_CHOOSE_NONE, T_CHOOSE_SEVERAL, T_BROWSE, T_CANCEL,
     T_DROP_TIP, T_PICK_TITLE, T_PICKED_NO_GAME, T_PICKED_NO_DATA,
-    T_SETTINGS_OF, T_SAVE, T_DEFAULTS, T_DESKTOP_RES, T_RES_VALUE,
+    T_SAVE, T_DEFAULTS, T_DESKTOP_RES, T_RES_VALUE,
     T_NEED_GAME, T_RUNNING, T_ERR_NO_GAME, T_ERR_START, T_ERR_PREPARE, T_ERR_MOD,
     T_CHANGE_KEYS, T_HK_TITLE, T_HK_HELP, T_HK_SEARCH, T_HK_SHEET, T_HK_NONE, T_HK_PRESS,
     T_HK_TAKEN, T_HK_SWAP, T_HK_TAKE, T_HK_KEEP, T_HK_CLASH, T_HK_FROM_PROFILE, T_HK_FROM_GAME,
@@ -87,13 +92,20 @@ typedef struct {
     WCHAR file[64];                             /* hotkeys: the mod's hotkeys.json */
     int fallback;                               /* a toggle's default */
     WCHAR label[LANGS][96], hint[LANGS][240];
+    WCHAR group[LANGS][48];                     /* the heading it is shown under, "" for the default */
 } ModOption;
+
+/* A line of what the mod does, on its page. */
+typedef struct {
+    WCHAR title[LANGS][80], text[LANGS][320];
+} ModFeature;
 
 typedef struct {
     WCHAR id[64], dir[MAX_PATH], dll[MAX_PATH], dll_name[64], ini[MAX_PATH], log[MAX_PATH];
     WCHAR name[LANGS][96], description[LANGS][400], version[24], game_version[24];
-    int dll_missing, enabled, option_count;
+    int dll_missing, enabled, option_count, feature_count;
     ModOption options[MAX_OPTIONS];
+    ModFeature features[MAX_FEATURES];
 } Mod;
 
 int mods_scan(const WCHAR *mods_dir, Mod *mods, int max);
@@ -152,14 +164,15 @@ void shell_open(const WCHAR *path);
 
 /* ---- The window: state (main.c), layout and painting (ui.c) ----------------------------- */
 
-enum { OVERLAY_NONE, OVERLAY_CHOOSER, OVERLAY_SETTINGS, OVERLAY_HOTKEYS };
+enum { OVERLAY_NONE, OVERLAY_CHOOSER, OVERLAY_HOTKEYS };
+#define PAGE_GAME (-1)          /* app.page: the game's page, or a mod's index */
 enum { STATUS_INFO, STATUS_WARN, STATUS_ERROR };
 
 enum {
     ID_NONE, ID_BACKDROP, ID_PANEL, ID_LANG, ID_MINIMIZE, ID_CLOSE,
-    ID_CHANGE, ID_MOD, ID_MOD_SETTINGS, ID_OPEN_MODS, ID_OPEN_LOG, ID_PLAY,
+    ID_CHANGE, ID_NAV_GAME, ID_MOD, ID_MOD_PAGE, ID_OPEN_MODS, ID_OPEN_LOG, ID_PLAY,
     ID_INSTALL, ID_BROWSE, ID_CANCEL,
-    ID_TOGGLE, ID_PREV, ID_NEXT, ID_CYCLE, ID_DEFAULTS, ID_SAVE,
+    ID_MOD_ENABLE, ID_MOD_FOLDER, ID_TOGGLE, ID_PREV, ID_NEXT, ID_CYCLE, ID_DEFAULTS, ID_SAVE,
     ID_HK_OPEN, ID_HK_SEARCH, ID_HK_SHEET, ID_HK_KEY, ID_HK_RESET, ID_HK_CLEAR,
     ID_HK_SWAP, ID_HK_TAKE, ID_HK_KEEP, ID_HK_PRESET_PREV, ID_HK_PRESET, ID_HK_PRESET_NEXT, ID_HK_APPLY
 };
@@ -185,14 +198,17 @@ typedef struct {
     int found_count;
 
     Mod mods[MAX_MODS];
-    int mod_count, scroll, scroll_max;
+    int mod_count, scroll, scroll_max;      /* scroll: the sidebar's mod list */
+
+    /* The page right of the sidebar: PAGE_GAME or a mod, with that mod's settings as they are
+     * in its .ini (each change is written at once). */
+    int page, page_scroll, page_scroll_max;
+    int value_a[MAX_OPTIONS], value_b[MAX_OPTIONS];
 
     int overlay;
     WCHAR choices[MAX_INSTALLS][MAX_PATH];
     int choice_count, chooser_hint;
     WCHAR chooser_error[256];
-    int settings_mod;
-    int value_a[MAX_OPTIONS], value_b[MAX_OPTIONS];
     int mode_w[MAX_MODES], mode_h[MAX_MODES], mode_count, desktop_w, desktop_h;
 
     WCHAR status[400];
@@ -203,7 +219,8 @@ typedef struct {
     Item items[MAX_ITEMS];
     int item_count;
     int hover_id, hover_param, press_id, press_param, focus_id, focus_param, show_focus;
-    RECT mod_list;                  /* the scrolling part of the mod list */
+    RECT mod_list;                  /* the scrolling part of the sidebar's mod list */
+    RECT page_view;                 /* the scrolling part of a mod's page */
 
     /* The key editor (OVERLAY_HOTKEYS), opened from a mod's settings. */
     Hotkey hk[MAX_HOTKEYS];
@@ -228,9 +245,8 @@ void ui_window_size(int *width, int *height);
 void ui_fonts(void);
 void ui_layout(void);
 void ui_paint(HDC dc, DWORD *pixels, int width, int height);
-int ui_header_height(void);
-void ui_show_mod(int index);                 /* scrolls the mod list to show that row */
-void ui_show_hotkey(int row);                /* scrolls the key list to show that row */
+int ui_drag_area(int x, int y);              /* 1 where an empty spot moves the window */
+void ui_reveal(int id, int param);           /* scrolls a list or the page to show that item */
 
 /* A mod's text in the current language, or English when it has none. */
 #define LOCAL(text) ((text)[lang][0] ? (text)[lang] : (text)[0])

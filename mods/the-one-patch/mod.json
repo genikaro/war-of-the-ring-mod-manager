@@ -12,9 +12,54 @@
   },
   "dll": "TheOnePatch.dll",
   "settings": "TheOnePatch.ini",
+  "features": [
+    {
+      "title": { "en": "Any resolution", "ru": "Любое разрешение" },
+      "text": {
+        "en": "The game renders at your screen's own resolution, or at any size you pick, and units and buildings are not stretched.",
+        "ru": "Игра рисуется в родном разрешении экрана или в любом выбранном, а юниты и здания не растягиваются."
+      }
+    },
+    {
+      "title": { "en": "A wider view on wide screens", "ru": "Шире обзор на широком экране" },
+      "text": {
+        "en": "A 16:9 screen shows more of the battlefield to the sides, instead of the 4:3 width with less above and below.",
+        "ru": "На экране 16:9 по бокам видно больше поля боя, а не ширина 4:3 с обрезанным верхом и низом."
+      }
+    },
+    {
+      "title": { "en": "Menus and HUD in their true shape", "ru": "Меню и интерфейс в своих пропорциях" },
+      "text": {
+        "en": "The interface keeps its 4:3 shape in the middle of the screen. Hero portraits and messages stay at the screen's edges, and long labels fit their buttons.",
+        "ru": "Интерфейс сохраняет пропорции 4:3 в центре экрана. Портреты героев и сообщения остаются у краёв экрана, а длинные надписи помещаются в кнопки."
+      }
+    },
+    {
+      "title": { "en": "Every key changeable", "ru": "Любые клавиши" },
+      "text": {
+        "en": "All 204 keys the game lets you change, grouped by what they do, with search, warnings when two keys clash, hero abilities on Q W E R in one click and a cheat sheet to print. The keys apply to every profile.",
+        "ru": "Все 204 клавиши, которые игра позволяет менять, по группам, с поиском, предупреждением о конфликтах, способностями героев на Q W E R в один щелчок и шпаргалкой для печати. Клавиши действуют во всех профилях."
+      }
+    },
+    {
+      "title": { "en": "Keys on buttons and in tooltips", "ru": "Клавиши на кнопках и в подсказках" },
+      "text": {
+        "en": "Each button shows its key over its icon, and a tooltip's title ends with it, so the keys are easy to learn. They follow your changes.",
+        "ru": "Каждая кнопка показывает свою клавишу поверх значка, а заголовок подсказки заканчивается ею, так что клавиши легко запомнить. Они следуют вашим изменениям."
+      }
+    },
+    {
+      "title": { "en": "Fixes", "ru": "Исправления" },
+      "text": {
+        "en": "The loading screen's flames burn along the ring's runes again, the dimming behind in-game menus covers the whole screen, and the cutscenes' cinematic bars span its width.",
+        "ru": "Пламя на экране загрузки снова горит по рунам кольца, затемнение за меню в игре закрывает весь экран, а полосы в роликах тянутся на всю его ширину."
+      }
+    }
+  ],
   "options": [
     {
       "type": "resolution",
+      "group": { "en": "Display", "ru": "Изображение" },
       "section": "Display",
       "width": "Width",
       "height": "Height",
@@ -28,6 +73,7 @@
       "type": "toggle",
       "section": "Display",
       "key": "WidenView",
+      "group": { "en": "Display", "ru": "Изображение" },
       "default": 1,
       "label": { "en": "Wider view on wide screens", "ru": "Шире обзор на широком экране" },
       "hint": {
@@ -39,6 +85,7 @@
       "type": "toggle",
       "section": "Interface",
       "key": "Keep4x3",
+      "group": { "en": "Display", "ru": "Изображение" },
       "default": 1,
       "label": { "en": "Keep menus and HUD in 4:3", "ru": "Меню и интерфейс в пропорциях 4:3" },
       "hint": {
@@ -48,6 +95,7 @@
     },
     {
       "type": "hotkeys",
+      "group": { "en": "Controls", "ru": "Управление" },
       "keys": "hotkeys.json",
       "label": { "en": "Hotkeys", "ru": "Клавиши" },
       "hint": {
@@ -59,6 +107,7 @@
       "type": "toggle",
       "section": "Interface",
       "key": "KeysOnButtons",
+      "group": { "en": "Controls", "ru": "Управление" },
       "default": 1,
       "label": { "en": "Keys on buttons", "ru": "Клавиши на кнопках" },
       "hint": {

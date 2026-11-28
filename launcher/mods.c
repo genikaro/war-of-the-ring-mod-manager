@@ -4,10 +4,14 @@
  *   id/name/description/version   name and description: a string or {"en": ..., "ru": ...}
  *   game.version                  the Rings.exe build the mod was made for
  *   dll, settings                 the DLL and its .ini, both in the mod's folder
- *   options                       what the Settings window shows, each one of:
+ *   options                       the settings on the mod's page, each one of:
  *     {"type": "toggle", "section", "key", "default", "label", "hint"}
  *     {"type": "resolution", "section", "width", "height", "label", "hint"}   0 x 0 = desktop
  *     {"type": "hotkeys", "keys", "label", "hint"}   keys: the mod's hotkeys.json (hotkeys.c)
+ *     each with an optional "group": the heading it goes under, shared by the options after it
+ *   features                      what the mod does, on its page: [{"title", "text"}, ...]
+ *
+ * Every text may be a string or {"en": ..., "ru": ...}.
  *
  * A mod's log is its DLL's name with .log, next to the DLL.
  */
@@ -59,9 +63,23 @@ static void read_options(Mod *mod, const Json *list)
         }
         local_text(json_get(item, "label"), o->label[0], o->label[1], 96);
         local_text(json_get(item, "hint"), o->hint[0], o->hint[1], 240);
+        local_text(json_get(item, "group"), o->group[0], o->group[1], 48);
         if (!o->label[0][0])
             str_copy(o->label[0], o->type == OPTION_HOTKEYS ? o->file : o->key, 96);
         mod->option_count++;
+    }
+}
+
+static void read_features(Mod *mod, const Json *list)
+{
+    if (!list || list->type != JSON_ARRAY)
+        return;
+    for (const Json *item = list->child; item && mod->feature_count < MAX_FEATURES; item = item->next) {
+        ModFeature *f = &mod->features[mod->feature_count];
+        local_text(json_get(item, "title"), f->title[0], f->title[1], 80);
+        local_text(json_get(item, "text"), f->text[0], f->text[1], 320);
+        if (f->title[0][0] || f->text[0][0])
+            mod->feature_count++;
     }
 }
 
@@ -82,6 +100,7 @@ static int read_mod(Mod *mod, const WCHAR *mods_dir, const WCHAR *folder)
     local_text(json_get(root, "description"), mod->description[0], mod->description[1], 400);
     json_wstr(json_get(root, "version"), mod->version, 24);
     json_wstr(json_get(json_get(root, "game"), "version"), mod->game_version, 24);
+    read_features(mod, json_get(root, "features"));
 
     if (!json_wstr(json_get(root, "dll"), mod->dll_name, 64))
         return 0;

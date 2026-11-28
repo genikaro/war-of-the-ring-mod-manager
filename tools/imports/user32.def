@@ -10,6 +10,7 @@ wvsprintfA@12
 ; Functions ModManager.exe's window uses.
 BeginPaint@8
 CharLowerBuffW@8
+CharUpperBuffW@8
 CreateWindowExW@48
 DefWindowProcW@16
 DestroyWindow@4

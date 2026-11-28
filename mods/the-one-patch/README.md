@@ -42,7 +42,7 @@ runes, the top row's above the ring, and neither reached the ring's ends. This h
 the patch too, at any resolution. Menus now draw their effects at 45°, and on a wide screen
 they stay inside the 4:3 area like the rest of the interface.
 
-**Change any key, for every profile.** Settings → **Hotkeys: Change…** lists all 204 keys the
+**Change any key, for every profile.** On the mod's page, **Hotkeys: Change…** lists all 204 keys the
 game lets players change, in 30 groups (camera, unit orders, hero abilities, each building…), in
 English or Russian, with a line on what each does and a search by action or by key. Click a row
 and press the new key. When two keys would clash by the game's rules, it names the other key
@@ -64,12 +64,12 @@ as do the idle worker and Fate powers buttons. With a hero or other unit selecte
 buttons show the ability keys, and an ability's tooltip title ends with its key too; a passive
 ability shows its key only until it is learned, since the key learns it. Units' and workers'
 orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show their keys too.
-**Keys on buttons** in the Settings window turns the letters off. Grid keys are planned in
+**Keys on buttons** on the mod's page turns the letters off. Grid keys are planned in
 [HOTKEYS.md](HOTKEYS.md).
 
 ## Settings
 
-`TheOnePatch.ini`, next to the DLL. The mod manager's **Settings** button edits all but the
+`TheOnePatch.ini`, next to the DLL. The mod's page in the mod manager edits all but the
 `[Debug]` ones:
 
 | Key | Default | Meaning |
@@ -77,8 +77,8 @@ orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show th
 | `[Display] Width`, `Height` | `0` | Render resolution in pixels; `0` uses the desktop's. |
 | `[Display] WidenView` | `1` | `1` shows more to the sides on a wide screen (Hor+); `0` keeps the game's view. |
 | `[Interface] Keep4x3` | `1` | `1` keeps menus and the HUD 4:3 and centered; `0` stretches them as the game does. |
-| `[Interface] ShowKeys` | `1` | `1` ends a button's tooltip title with its key; `0` leaves the titles as the game writes them. Not in the Settings window yet. |
-| `[Interface] KeysOnButtons` | `1` | `1` draws each button's key over its icon (**Keys on buttons** in the Settings window); `0` draws none. |
+| `[Interface] ShowKeys` | `1` | `1` ends a button's tooltip title with its key; `0` leaves the titles as the game writes them. Not on the mod's page yet. |
+| `[Interface] KeysOnButtons` | `1` | `1` draws each button's key over its icon (**Keys on buttons** on the mod's page); `0` draws none. |
 | `[Debug] KeyFont`, `KeySize`, `KeyAlignH`, `KeyAlignV`, `KeyMarginX`, `KeyMarginY` | `2`, `30`, `1`, `1`, `4`, `3` | The look of the keys on the buttons: Fonts table id, text size and margins in thousandths of the screen, and the game's alignment values. Read every couple of seconds, so they can be changed while the game runs. `KeyTune=1` also logs the console's widgets. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
 

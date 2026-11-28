@@ -262,7 +262,7 @@ The main reverse-engineering work.
   the Fate powers button and the idle worker button (built, `src/key_letters.c`, for building
   panels, abilities, orders, the worker build page and those two buttons). Hero portraits could
   show `F5`-`F9`. **Keys on
-  buttons** in the Settings window turns the letters off (`[Interface] KeysOnButtons`).
+  buttons** on the mod's page turns the letters off (`[Interface] KeysOnButtons`).
 - **Which button has which key**: by what the button trains or researches (below). The few
   keys that are orders rather than units or research (Guard, Patrol, Upgrade…) need a short
   table of their own.
