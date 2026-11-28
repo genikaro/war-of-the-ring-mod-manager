@@ -18,6 +18,9 @@ GetModuleFileNameA@12
 GetModuleHandleA@4
 GetPrivateProfileIntA@16
 GetProcAddress@8
+GetTickCount@0
+QueryPerformanceCounter@4
+QueryPerformanceFrequency@4
 GetStdHandle@4
 GetThreadContext@8
 GetFileAttributesA@4

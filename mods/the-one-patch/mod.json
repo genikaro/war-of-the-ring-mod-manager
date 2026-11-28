@@ -35,6 +35,13 @@
       }
     },
     {
+      "title": { "en": "Responsive orders", "ru": "Быстрый отклик на приказы" },
+      "text": {
+        "en": "In single player, units and buildings act on your orders within a fifth of a second, instead of about half a second later as if over a slow connection.",
+        "ru": "В одиночной игре войска и здания выполняют приказы за пятую долю секунды, а не примерно через полсекунды, будто по медленной сети."
+      }
+    },
+    {
       "title": { "en": "Every key changeable", "ru": "Любые клавиши" },
       "text": {
         "en": "All 204 keys the game lets you change, grouped by what they do, with search, warnings when two keys clash, hero abilities on Q W E R in one click and a cheat sheet to print. The keys apply to every profile.",
@@ -91,6 +98,18 @@
       "hint": {
         "en": "They stay centered in their original shape. When off, they are stretched to the screen's width, as in the original game.",
         "ru": "Они остаются по центру в исходных пропорциях. Если выключить, растягиваются на всю ширину экрана, как в оригинале."
+      }
+    },
+    {
+      "type": "toggle",
+      "section": "Game",
+      "key": "ResponsiveOrders",
+      "group": { "en": "Controls", "ru": "Управление" },
+      "default": 1,
+      "label": { "en": "Responsive orders", "ru": "Быстрый отклик на приказы" },
+      "hint": {
+        "en": "In single player, orders are carried out within 0.2 s instead of about half a second later. Multiplayer games and replays are not changed.",
+        "ru": "В одиночной игре приказы выполняются за 0,2 с, а не примерно через полсекунды. Сетевая игра и записи не меняются."
       }
     },
     {

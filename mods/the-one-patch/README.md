@@ -42,6 +42,14 @@ runes, the top row's above the ring, and neither reached the ring's ends. This h
 the patch too, at any resolution. Menus now draw their effects at 45°, and on a wide screen
 they stay inside the 4:3 area like the rest of the interface.
 
+**Orders are carried out at once in single player.** The game sends your orders as a turn
+every 200 ms and carries a turn out two turns after it was sent, even with no other player to
+wait for: every move, attack, unit trained or research started happened 0.4-0.6 s after the
+click, as if over a slow connection. In single player the patch sends your turn just before it
+is carried out, so orders happen at the next turn, within 0.2 s. The game's simulation and
+speed are the same, replays recorded with the patch play without it, and multiplayer games and
+replays being watched keep the game's own turns. See [ORDERS.md](ORDERS.md).
+
 **Change any key, for every profile.** On the mod's page, **Hotkeys: Change…** lists all 204 keys the
 game lets players change, in 30 groups (camera, unit orders, hero abilities, each building…), in
 English or Russian, with a line on what each does and a search by action or by key. Click a row
@@ -79,6 +87,8 @@ orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show th
 | `[Interface] Keep4x3` | `1` | `1` keeps menus and the HUD 4:3 and centered; `0` stretches them as the game does. |
 | `[Interface] ShowKeys` | `1` | `1` ends a button's tooltip title with its key; `0` leaves the titles as the game writes them. Not on the mod's page yet. |
 | `[Interface] KeysOnButtons` | `1` | `1` draws each button's key over its icon (**Keys on buttons** on the mod's page); `0` draws none. |
+| `[Game] ResponsiveOrders` | `1` | `1` carries out single player orders at the next turn (**Responsive orders** on the mod's page); `0` keeps the game's two turns of delay. |
+| `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
 | `[Debug] KeyFont`, `KeySize`, `KeyAlignH`, `KeyAlignV`, `KeyMarginX`, `KeyMarginY` | `2`, `30`, `1`, `1`, `4`, `3` | The look of the keys on the buttons: Fonts table id, text size and margins in thousandths of the screen, and the game's alignment values. Read every couple of seconds, so they can be changed while the game runs. `KeyTune=1` also logs the console's widgets. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
 
@@ -107,8 +117,14 @@ skirmish; tooltip titles with keys on the Citadel's buttons and a worker's order
 the building panels of both sides, and on Aragorn's ability buttons (`Q W E`, the passives `W`
 and `E` gone once learned).
 
+Responsive orders, at 1920×1080 on 2026-11-29: a skirmish, where orders are carried out at once
+and the game starts and plays as before.
+
 ## Known issues and next steps
 
+- **Responsive orders** are played in a skirmish only: saved games, a campaign mission,
+  replays and a LAN game are still to be checked, and the delay measured with
+  `[Debug] LogOrders` ([ORDERS.md](ORDERS.md)).
 - **Not checked yet:** save/load menus, campaign briefings, victory/defeat screens, chat, and the
   Evil side's campaign. Anything still drawn the stretched way will show up there first.
 - The in-game resolution list now has one entry, the configured size.
@@ -226,3 +242,23 @@ place (`src/hotkey_abilities.h`). Units and workers (2) get Hold ground, Guard a
 `0x68`-`0x76`, from the side's build list at `0xBC1468`). Otherwise the buttons get their font
 back, with no text, so other panels that reuse them show no letters. See
 [HOTKEYS.md](HOTKEYS.md).
+
+**Responsive orders** (`src/orders.c`). Orders collect in a buffer (`0xB5070C`); at each turn
+boundary the turn update (`0x410F1C`) gathers the next turn (session `0xB4F724`: `+8` next turn
+to carry out, `+0x10` last turn sent) and carries it out (`0x510AB0`), then sends the buffer
+(`0x510D4E`) until the last turn sent is the next turn plus the latency. While there is no
+network (`0xB6B0C0` = 0) and no replay plays (`0x404CBA`), the patch changes four calls, and
+only all four together. It takes over when the turn timer starts the game (`0x410D9D`), for
+that session only (sessions are counted at `0x80E7E0`): the session runs while the map loads,
+and a turn carried out then would read players that do not exist yet.
+
+| Address | What it is | Patch |
+| --- | --- | --- |
+| `0x510D4E` call at `0x410E88` | The empty turns sent when a game starts (in `0x410D9D`) | Not sent |
+| `0x510AB0` call at `0x410FD6` | Gather and carry out the next turn | First the buffer is sent as that turn, if it has not been |
+| `0x6016B2` call at `0x4111B3` | The send loop's "last turn sent" | All sent, so the loop sends nothing |
+| `0x6016B2` call at `0x411166` | "Last turn sent" before the loop | One less, so the game still runs the turn's ticks |
+
+With `[Debug] LogOrders=1` the turn update's call at `0x408306` goes through the patch too; it
+looks at the buffer and the turn counters before and after it and logs the time from the first
+order in the buffer to the turn that carries it out.

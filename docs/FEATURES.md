@@ -4,6 +4,44 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Responsive orders (The One Patch)
+
+**Status: In progress.** Built and played in a skirmish (2026-11-29): orders feel immediate.
+The first build crashed on every start, because it carried out a turn while the map was still
+loading; the patch now takes over only when the turn timer starts the game. Still to do: the
+measurement, saved games, a campaign mission, replays and a LAN game.
+
+**Goal.** In single player every order happens about half a second after it is given: a move,
+an attack, a unit trained, research started. Carry orders out at the next turn instead, 0-200 ms
+later, without changing the game's simulation, replays or multiplayer.
+
+**Why.** The game runs its lockstep turns in single player too: orders are sent as a turn every
+200 ms, and the turn is carried out two turns later (the latency of 1 plus one more, because of
+how the game counts the turns on the way). The research, with addresses, is in
+[ORDERS.md](../mods/the-one-patch/ORDERS.md).
+
+**Design.** While the game has no network and is not playing a replay, the patch sends the
+player's turn just before the game carries it out, instead of two turns ahead: it skips the
+empty turns sent at the start, sends the buffer before the turn is gathered, and stops the send
+loop after it, keeping the turn's ticks. The setting is `[Game] ResponsiveOrders` (default 1),
+**Responsive orders** on the mod's page. `[Debug] LogOrders` logs how long orders take.
+
+**Files.** `mods/the-one-patch/src/orders.c` (new), `main.c`, `one_patch.h`, `TheOnePatch.ini`,
+`mod.json` (the option and a feature), the mod's `README.md` and `CHANGELOG.md`, `ORDERS.md`;
+`tools/imports/kernel32.def` (`GetTickCount`, `QueryPerformanceCounter`,
+`QueryPerformanceFrequency`).
+
+**Checks.**
+
+- Measure from an order to its execution with `[Debug] LogOrders=1`, with
+  `ResponsiveOrders` off and on: about 500 ms before, about 100 ms after.
+- Skirmishes on both sides at normal, slowest and fastest speed: units move and fight,
+  buildings train and research, Fate powers, pause, quick save and load; the game's own speed
+  stays the same (ticks per second).
+- A campaign mission with its scripts and a cinematic.
+- A replay recorded with the patch, played without it to the end, and an old one with it.
+- A LAN game: the patch stays off and says so in its log.
+
 ## A page for each mod
 
 **Status: Done** (mod manager 0.2.0, 2026-11-28)

@@ -6,6 +6,10 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Added
 
+- Responsive orders: in single player, orders are carried out at the next turn, within 0.2 s,
+  instead of 0.4-0.6 s after they are given. **Responsive orders** on the mod's page turns it
+  off. Multiplayer games and replays are not changed.
+- `[Debug] LogOrders` writes how long orders take to be carried out to the log.
 - The mod's page in the mod manager (0.2.0): its settings grouped under Display and Controls,
   and a list of what the mod does, in English and Russian (`mod.json`).
 
