@@ -56,8 +56,15 @@ change made in the game's own key screen is written back to `Hotkeys.ini`.
 **Tooltips say which key presses the button.** The title of a button's tooltip ends with its
 key, for example «Гондорский мечник (F1)» or «Патрулирование (T)»: units to train or summon,
 research at every level, the order buttons and the workers' build menus. The key is the one in
-use, so it follows a change in the editor. The letters on the buttons themselves, and grid keys,
-are planned in [HOTKEYS.md](HOTKEYS.md).
+use, so it follows a change in the editor.
+
+**Buttons show their key.** With one of your buildings selected, each button on its panel has
+its key drawn over the icon (units, heroes, research at every level, upgrade, demolish, eject),
+as do the idle worker and Fate powers buttons. With a hero or other unit selected, its ability
+buttons show the ability keys, and an ability's tooltip title ends with its key too; a passive
+ability shows its key only until it is learned, since the key learns it. **Keys on buttons** in
+the Settings window turns the letters off. Letters on
+unit orders and worker build pages, and grid keys, are planned in [HOTKEYS.md](HOTKEYS.md).
 
 ## Settings
 
@@ -70,6 +77,8 @@ are planned in [HOTKEYS.md](HOTKEYS.md).
 | `[Display] WidenView` | `1` | `1` shows more to the sides on a wide screen (Hor+); `0` keeps the game's view. |
 | `[Interface] Keep4x3` | `1` | `1` keeps menus and the HUD 4:3 and centered; `0` stretches them as the game does. |
 | `[Interface] ShowKeys` | `1` | `1` ends a button's tooltip title with its key; `0` leaves the titles as the game writes them. Not in the Settings window yet. |
+| `[Interface] KeysOnButtons` | `1` | `1` draws each button's key over its icon (**Keys on buttons** in the Settings window); `0` draws none. |
+| `[Debug] KeyFont`, `KeySize`, `KeyAlignH`, `KeyAlignV`, `KeyMarginX`, `KeyMarginY` | `2`, `30`, `1`, `1`, `4`, `3` | The look of the keys on the buttons: Fonts table id, text size and margins in thousandths of the screen, and the game's alignment values. Read every couple of seconds, so they can be changed while the game runs. `KeyTune=1` also logs the console's widgets. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
 
 `Hotkeys.ini`, also next to the DLL, is written by the key editor and by the patch when the
@@ -93,7 +102,9 @@ menus, at 1920×1080 and 1440×1080.
 
 Keys, at 1920×1080: keys from `Hotkeys.ini` in the game's own key screen; a key changed there
 written back to `Hotkeys.ini` on **OK**; a moved key (the tech tree on `K`) working in a Light
-skirmish; tooltip titles with keys on the Citadel's buttons and a worker's orders.
+skirmish; tooltip titles with keys on the Citadel's buttons and a worker's orders; keys drawn on
+the building panels of both sides, and on Aragorn's ability buttons (`Q W E`, the passives `W`
+and `E` gone once learned).
 
 ## Known issues and next steps
 
@@ -101,7 +112,10 @@ skirmish; tooltip titles with keys on the Citadel's buttons and a worker's order
   Evil side's campaign. Anything still drawn the stretched way will show up there first.
 - The in-game resolution list now has one entry, the configured size.
 - **Keys:** tooltips are checked on the Light side only (the Citadel, heroes, a worker's
-  orders). Next: the letters on the buttons, then grid keys ([HOTKEYS.md](HOTKEYS.md)).
+  orders). The keys on the building panel's buttons and on ability buttons (passives until
+  learned) are checked in game; not checked on their own are the keys in ability tooltips and
+  that no letter is left on worker buttons after a building is deselected. Next: keys on unit
+  orders and worker build pages, then grid keys ([HOTKEYS.md](HOTKEYS.md)).
 - **No windowed mode.** The game never reads `Fullscreen` in `Rings.ini`: it always runs
   exclusive fullscreen on the main screen.
 - Only one executable has been tried. Another build of `Rings.exe` may have different code at
@@ -196,3 +210,15 @@ titles (`0x4AAB86` … `0x4ABA76`) go through the patch. When the text id is in
 takes the resolved title from the widget's string at `+0x1D8`, adds the key from the live table
 (`0xB51454`), sets it with `0x5B6E8B` and puts the text id back at `+0x184`, so the game leaves
 the title alone while the pointer stays on the same button.
+
+**Keys on the buttons** (`src/key_letters.c`). A call in the frame function (`0x40771D`) goes
+through the patch. Console buttons have a text the game never draws (font id -1 at `+0x1A8`);
+the patch gives the slot buttons a font (`0x5B6E06`) and the key as text. While one of the
+player's buildings is selected (`0x4B9C1A` returns 1), each of the 12 action slots gets the key
+of what the building's panel table (`0xBC1568`, `{kind, id}` per slot and building type) puts
+there: a unit or research by `src/hotkey_buttons.h`, or upgrade, demolish and eject. While a
+unit or a mixed group is selected (3 or 4), slots 0-3 are its abilities and get the keys
+`USE_BATTLE_GEAR_1`-`4`, except passive ones already learned (by the unit's own abilities, the
+player's bought set and the spells' `UsageType`), and an ability's tooltip title the key of its
+place (`src/hotkey_abilities.h`). Otherwise the slots get their font back, so other panels that reuse
+them show no letters. See [HOTKEYS.md](HOTKEYS.md).

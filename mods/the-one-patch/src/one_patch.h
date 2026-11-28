@@ -17,6 +17,7 @@ typedef struct {
     int interface_4x3;      /* [Interface] Keep4x3: draw menus and the HUD in a centered 4:3 area */
     int log_screens;        /* [Debug] LogScreens: log each screen as it opens (Screens table index) */
     int show_keys;          /* [Interface] ShowKeys: the key in tooltip titles */
+    int keys_on_buttons;    /* [Interface] KeysOnButtons: the key drawn on each button */
 } OpConfig;
 
 extern OpConfig op_config;
@@ -45,3 +46,11 @@ void op_interface_install(void);
 void op_effects_install(void);
 void op_hotkeys_install(void);
 void op_tooltips_install(void);
+void op_key_letters_install(void);
+/* A screen's instance by Screens table index, while it exists. */
+BYTE *op_live_screen(int screen);
+/* What is selected (0x4B9C1A): 1 one of the buildings, 2 only workers, 3 one other unit, 4 a mixed
+ * group, 5-6 other panels; 0 outside a match. */
+int op_selection_kind(void);
+/* The local player has bought this BattleGear id (unknown counts as bought). */
+int op_ability_bought(int gear);

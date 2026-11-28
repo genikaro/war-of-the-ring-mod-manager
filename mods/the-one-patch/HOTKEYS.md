@@ -1,11 +1,12 @@
 # Hotkeys: design
 
 **Status: phase 1 is built and checked in the game** (The One Patch 0.4.0): the key editor in
-the mod manager, `Hotkeys.ini`, and the DLL that applies it. **Phase 2 is half built** (0.5.0):
-tooltips show the key after the name; the letters on the buttons are not done. Phase 3 is a
-proposal. The addresses are for
-the Russian `Rings.exe` 1.01.0011; the database facts are from the same install's
-`Database\Hotkeys.lqr`.
+the mod manager, `Hotkeys.ini`, and the DLL that applies it. **Phase 2 is mostly built**:
+tooltips show the key after the name (0.5.0, checked in game); letters on the building panels'
+buttons and on ability buttons (0.6.0) are checked in game; keys in ability tooltips are built
+but not checked on their own; letters on unit orders and worker build pages are not done.
+Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
+facts are from the same install's `Database\Hotkeys.lqr`.
 
 The game's hotkeys have three problems:
 
@@ -257,9 +258,10 @@ The main reverse-engineering work.
 - **Tooltips** get the key after the title in brackets, for example «Патрулирование (T)»
   (built, `src/tooltips.c`, `[Interface] ShowKeys`). Brackets rather than a middle dot, which
   the game's font may not have.
-- **A letter in the corner** of each button that has a key: the 12 action slots, the hero
-  ability buttons, the Fate powers button and the idle worker button. Hero portraits show `F5`–
-  `F9`. A setting turns the letters off (`[Interface] ShowKeys`).
+- **A letter on** each button that has a key: the 12 action slots, the hero ability buttons,
+  the Fate powers button and the idle worker button (built, `src/key_letters.c`, for building
+  panels, abilities and those two buttons). Hero portraits could show `F5`-`F9`. **Keys on
+  buttons** in the Settings window turns the letters off (`[Interface] KeysOnButtons`).
 - **Which button has which key**: by what the button trains or researches (below). The few
   keys that are orders rather than units or research (Guard, Patrol, Upgrade…) need a short
   table of their own.
@@ -321,24 +323,88 @@ id at `+0x184`; `0x5B6E8B` sets a widget's text from any such string. A title's 
 a building's `InterfaceTextIDName`, or an order button's own record
 (`INTERFACE_TEXT_ID_ACTION_PANEL_UNITS_GUARD_MODE` …).
 
-**Letters on the buttons: not found yet.** What is known about the action panel:
+**Letters on the buttons** (`src/key_letters.c`: the building panel, checked in a Dark
+skirmish; ability buttons, checked with abilities on `Q W E R`, including Aragorn's passives
+showing `W` and `E` until learned).
 
-- Its 12 slots are button widgets (vtable `0x727130`) with control ids `0x23`–`0x2E` at
-  `+0x44`; they sit in a row of 16 widget pointers (the 12 slots, then the 4 overlays
-  `0x7A0`–`0x7A3`). A slot's icon is a render node at `+0x178`; `0x5CE873` sets an icon by art
-  id (`edi`, kept at `+0x17C`), but the building panel's icons are set another way (`+0x17C`
-  stays `-1`). A slot does not store what it trains or researches.
-- The console hover function `0x4A8096` handles the production queue by walking the selected
-  building's queue (`+0xDA0`, items whose first dword is a unit id) and research in progress
-  (`0x4411D0` / `0x4411F7`), placing each with a runtime record (`0x66A7C0` unit, `0x66A800`
-  technique: `+0x20` / `+0x40` is the queue widget's index). After that it loops over 14 widgets
-  at `+0x604` with 12-byte descriptions at `+0xBB60` (type 0–4, id, extra), written by
-  `0x4A3E..` and `0x4A45B1..`; but the object found holding the slot row has no widgets at the
-  `+0x514`… fields that function reads, and its table does not describe the Citadel's buttons,
-  so the building panel's own fill code is still to be found.
+- **Drawing.** Every console button (vtable `0x727130`) has a text of its own that the game
+  never draws: its font id at `+0x1A8` is -1. Setting a font with `0x5B6E06` (`esi` = widget,
+  `ebx` = Fonts id, or -1 to drop it) and a text with `0x5B6E8B` makes the button draw the text
+  over its icon. Alignment is at `+0x188` / `+0x18C`, size at `+0x190` and margins at `+0x194` /
+  `+0x198` (floats, fractions of the screen). The laid-out glyphs are at `+0x1B0` (8 dwords) and
+  are drawn whatever the font id: the layout `0x5B6EC1` rebuilds them for any non-empty text, even
+  with no font, and keeps the old ones when the text is empty. So giving a slot back needs an
+  empty text, its font, and `0x5B7449` (`esi` = widget + `0x1B0`) to free the glyphs. The 12 action slots are controls `0x23`-`0x2E` of
+  the console (screen 5); they sit in a row of 16 widget pointers (the 12 slots, then the 4
+  overlays `0x7A0`-`0x7A3`). The idle worker button is control `0x1C`, Fate powers `0x06`.
+- **The building panel's layout is a table.** `0x52749E` builds it when a map loads: at
+  `0xBC1568`, 12 entries of `{kind, id}` (8 bytes) for each of the 41 building types (a row is
+  `0x60` bytes; the type is the building's `+0xF0`). Units the building trains (its record's
+  `+0xF8`-`+0x10C`) fill the first free slots, each research goes to the slot in its own record
+  (`+0x44`), the upgrade fills from the end, and slots 8-11 get the special kinds. The click
+  handler `0x49BE69` reads an entry with `0x5277B8` (`ecx` = type, `edx` = slot, the table on the
+  stack), and the panel fill `0x4A5812` copies the row and swaps a finished research for its
+  next level (`+0x10` of a technique's record is the next level's id).
+
+  | Kind | The button | Key |
+  | --- | --- | --- |
+  | 1 | Trains or summons unit `id` | Its training key (`src/hotkey_buttons.h`) |
+  | 2 | Researches technique `id` | Its research key; later levels share the first level's |
+  | 4 | Upgrades the building | `UPGRADE_BUILDING` |
+  | 6 | Demolishes it (yes / no buttons `0xDC` / `0xDD`) | `DEMOLISH_BUILDING` |
+  | 7 | Ejects its garrison | `EJECT_ALL_GARRISONED_UNITS` |
+  | 5, 8, 9 | Cursor modes (rally and others) | None |
+
+- **When it is shown.** `[0xB52080]` is the console object, 0 outside a match. `0x4B9C1A` (no
+  arguments) returns what is selected: 1 a building (`[0xB506DC]`, owner from its vtable
+  `+0x24`, compared with the local player `[0xB50618]`), 2 only workers (the worker build keys
+  work only then), 3 one other unit, 4 a mixed group, 5-6 other panels; `0x496EEF` picks the
+  panel's fill function by it. The console's `+0xB4F4` is its side (1 Light, 2 Dark). The console
+  keeps its widgets from `+0x43C` (controls `0xC2`, `0xEE`, 0-2, ...), the 12 slots at `+0x4F4`
+  and their 4 overlays (`0x7A0`-`0x7A3`, over slots 0-3) at `+0x524`.
+- **Abilities.** With one unit or a mixed group selected, `0x4A6591` fills slots 0-3 with the
+  abilities of the unit (or the group's current type) and the overlays with the purchase / use
+  frames. A click on control `0x23`-`0x26` calls `0x49D343` with 0-3, as the keys
+  `USE_BATTLE_GEAR_1`-`4` do (callbacks `0x466DCE`...); `0x43A85D` finds the unit's ability whose
+  BattleGear record has that `SpecificIndex` (`+0x20`). So slot N has the key of
+  `USE_BATTLE_GEAR_N+1`, and an ability's tooltip (title set at `0x4AAC7A`) the key of its
+  `SpecificIndex`: `src/hotkey_abilities.h` lists the 53 ability names, with the BattleGear id of
+  the 13 passive ones. Text id 7300 is both the Wraith's Darkness and a Black Vault research, so
+  the tooltip picks by what is selected.
+- **Passive abilities have a key only until bought.** `0x49D343` first checks whether the player
+  has bought the ability (bit `gear id` of the bit set at player record `+0x348`, its bits at `+8`,
+  `0x40A9D2`; the player record is `[0xB505E4+4] + player × 0x560`, in use when `+0x90` is not
+  -1). If not, the key buys it when the player can afford it (`0x5425AE` compares the record's
+  purchase costs, `0x517F78` sends the order); the hero panel shows the purchase overlay on every
+  ability not bought. Once bought, the key uses an ability only when its spell's `UsageType`
+  (Spells record `+0x38`, read by `0x541E40`: item `+0x18` → `+0xC` → `+0x38`) is 1 (clicked with a
+  target) or 2 (without); 0 is passive and 3 context-sensitive. So the letter shows on an ability
+  not bought, or bought and clicked; the tooltip does the same with the passive abilities' ids.
+  The letters check the unit's own list: the first selected unit of the current type
+  (`[0xB506D4]`, a Units id compared with `[[unit+0xD0]]`) in the selection list `0xB5064C`, its
+  abilities at `+0xDA0` (item `[0]` a BattleGear id; BattleGear records at `[0x750F70]`, `0x74`
+  bytes, `SpecificIndex` at `+0x20`). Both lists are linked lists of `{next, ?, element}` nodes,
+  walked without the game's iterators (`0x4B7986`, `0x5301DE`), which also move a cursor at the
+  list's `+0x24`. This covers abilities that research gives too, such as the Rangers' Camouflage,
+  which the Units table does not list.
+- **A trap: stale letters.** The first build showed "F1", "F2"… on a hero's ability buttons. They
+  were the training keys of the building selected before: the patch gave the slots their font
+  back (-1) but left its text, and the layout kept drawing it with no font. The game itself draws
+  no key on any button: it sets no text on the ability buttons or their overlays, reads key
+  entries only in the key screen (`0x48C5A8`, `0x48C7D4`), and only the `DIK_Keys` table holds
+  key names.
+- **Workers.** With only workers selected (`0x4A63D0`) there are 5 fixed buttons in slots 7-11,
+  with art ids `0x139`, `0x136`, `0x13D`, `0x138`, `0x13A` (Light) or `0x12A`, `0x127`, `0x12E`,
+  `0x129`, `0x12B` (Dark) by slot; which button each is still needs a look in game. Each worker
+  build key passes a Buildings id (`push id; call 0x4AFB39`, for example the Barracks `0x10`),
+  but how the worker build page places buildings in slots is not traced.
+- **Unit and research keys.** `src/hotkey_buttons.h` maps 34 units and 38 research chains to
+  their keys, from the key callbacks. The Citadel's worker key (`0x467780`) picks the worker by
+  race (units `0x25`-`0x27`); the Dark side's slave is Goblin Hovel's key.
 - Two traps for the search: capstone stops at the first byte it cannot decode unless
   `skipdata` is on (whole-code scans silently miss most of the exe), and `0x46C3EA` lies past
-  `0x46C400`.
+  `0x46C400`. The registration code is not one pattern: the first key of a function often has a
+  `mov` between the callback and the slot id, so a byte scan misses it; follow the instructions.
 
 `src/hotkey_titles.h` maps 134 title ids to hotkey slots: every key whose callback trains,
 summons or researches (each level of a research chain, which share a key), the order buttons,
@@ -428,6 +494,16 @@ as the other patches do.
 | `0x4AAB86`, `0x4AAC7A`, `0x4AB09C`, `0x4AB1A0`, `0x4AB2CA`, `0x4AB36B`, `0x4AB40E`, `0x4AB6DC`, `0x4AB75E`, `0x4ABA76` | The calls that set a tooltip's title, which phase 2 hooks (`src/tooltips.c`) |
 | `0x5B6E8B`, `0x597564` | Set a widget's text from a string (`esi` = widget); a text table's string for an id |
 | `0x55EB9C`, `0x55E8A9`, `0x4022A0`, `0x55EA28` | The calls phase 1 hooks (`src/hotkeys.c`): load a profile's keys, defaults for a new profile, defaults for the live table at start, save a profile's keys |
+| `0xBC1568`, `0x52749E`, `0x5277B8` | The building panel's table (`{kind, id}` × 12 per building type), the function that builds it on map load, and its reader |
+| `0x49BE69`, `0x4A5812` | The building panel's click handler and fill function |
+| `0xB52080`, `0x4B9C1A`, `0x496EEF` | The console object; what is selected (1 a building, 2 only workers, 3 one other unit, 4 a mixed group); the panel fill dispatcher |
+| `0x4A6591`, `0x49D343`, `0x43A85D` | Fill the ability buttons (slots 0-3); use ability N (from a click or `USE_BATTLE_GEAR_N+1`); find the unit's ability with `SpecificIndex` N |
+| `0xB5064C`, `0xB506D4`, `0x750F70` | The selected units (a linked list); the Units id whose abilities the panel shows; BattleGear records (`0x74` bytes) |
+| `0xB505E4`, `0x55CCE5`, `0x40A9D2`, `0x5425AE` | The players (records of `0x560` at `[+4]`); a player's record; a bit set's test (bought abilities at `+0x348`); can the player afford an ability |
+| `0xB506DC`, `0xB50618` | The selected building; the local player |
+| `0x5B6E06` | Set a widget's font (`esi` = widget, `ebx` = Fonts id or -1) and lay its text out again |
+| `0x516F09` | Queue a command (`0xB5070C`, id, kind 1 train / 2 research / 3 upgrade, building) |
+| `0x40771D` | The call in the frame function that `src/key_letters.c` hooks |
 
 To list the table again, from the Reforged repository's `tools`:
 `python lqr.py list Hotkeys` (with `REFORGED_INSTALL` pointing at the game).

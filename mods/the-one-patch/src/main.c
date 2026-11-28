@@ -104,6 +104,7 @@ static void read_config(void)
     op_config.interface_4x3 = GetPrivateProfileIntA("Interface", "Keep4x3", 1, ini_path);
     op_config.log_screens = GetPrivateProfileIntA("Debug", "LogScreens", 0, ini_path);
     op_config.show_keys = GetPrivateProfileIntA("Interface", "ShowKeys", 1, ini_path);
+    op_config.keys_on_buttons = GetPrivateProfileIntA("Interface", "KeysOnButtons", 1, ini_path);
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
@@ -119,10 +120,11 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     log_file = CreateFileA(log_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                            FILE_ATTRIBUTE_NORMAL, NULL);
 
-    op_log("The One Patch 0.5.0");
+    op_log("The One Patch 0.6.0");
     read_config();
-    op_log("config: Width=%d Height=%d WidenView=%d Keep4x3=%d", op_config.width, op_config.height,
-           op_config.widen_view, op_config.interface_4x3);
+    op_log("config: Width=%d Height=%d WidenView=%d Keep4x3=%d ShowKeys=%d KeysOnButtons=%d", op_config.width,
+           op_config.height, op_config.widen_view, op_config.interface_4x3, op_config.show_keys,
+           op_config.keys_on_buttons);
 
     /* Report true pixels even when Windows scales the desktop. */
     SetProcessDPIAware();
@@ -133,6 +135,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     op_effects_install();
     op_hotkeys_install();
     op_tooltips_install();
+    op_key_letters_install();
     op_log("ready");
     return TRUE;
 }

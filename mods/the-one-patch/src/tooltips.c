@@ -11,9 +11,15 @@
  * a key trains or summons, or of a technique a key researches) and, when that key is bound in
  * the live table, sets the title again with the key appended. Keeping the widget's text id
  * (+0x184) makes the game skip the title while the same thing stays under the pointer.
+ *
+ * While units are selected (not only workers), an ability's name (hotkey_abilities.h) gets the key
+ * of its place, USE_BATTLE_GEAR_1-4, except a passive ability the player has bought. The ability
+ * tooltip's title is set at 0x4AAC7A. One id is both an ability's and a research's name, so the
+ * selection decides which key it gets.
  */
 #include "one_patch.h"
 #include "hotkey_titles.h"
+#include "hotkey_abilities.h"
 #include "../../../tools/dik.h"
 
 #define SET_TEXT_ID 0x5B6CAA     /* ecx = text id, esi = widget */
@@ -35,8 +41,20 @@ static const DWORD title_sites[] = {
     0x4AAB86, 0x4AAC7A, 0x4AB09C, 0x4AB1A0, 0x4AB2CA, 0x4AB36B, 0x4AB40E, 0x4AB6DC, 0x4AB75E, 0x4ABA76,
 };
 
+#define KEY_FIRST_ABILITY 87     /* USE_BATTLE_GEAR_1; 2-4 follow */
+
 static int title_slot(int text)
 {
+    int kind = op_selection_kind();
+    if (kind == 3 || kind == 4)
+        for (int i = 0; i < ABILITY_TITLE_COUNT; i++)
+            if (ability_titles[i].text == text) {
+                /* A passive ability's key only buys it. */
+                int gear = ability_titles[i].passive_gear;
+                if (gear != ABILITY_CLICKED && op_ability_bought(gear))
+                    return -1;
+                return KEY_FIRST_ABILITY + ability_titles[i].index;
+            }
     for (int i = 0; i < HOTKEY_TITLE_COUNT; i++)
         if (hotkey_titles[i].text == text)
             return hotkey_titles[i].slot;

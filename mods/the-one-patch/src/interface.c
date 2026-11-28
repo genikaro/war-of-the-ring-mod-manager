@@ -359,6 +359,11 @@ static BYTE *live_screen(int screen)
     return (BYTE *)instance;
 }
 
+BYTE *op_live_screen(int screen)
+{
+    return screen >= 0 && screen < (int)(sizeof screen_instances / sizeof *screen_instances) ? live_screen(screen) : NULL;
+}
+
 static int screen_visible(int screen)
 {
     BYTE *instance = live_screen(screen);
@@ -657,6 +662,10 @@ static int patch_run_with_call6(DWORD addr, const BYTE expect[6], const void *st
 void op_interface_install(void)
 {
     if (!op_config.interface_4x3) {
+        /* The key letters still need each screen's instance. */
+        if (op_config.keys_on_buttons)
+            op_patch_jump(OPEN_SCREEN, open_screen_code, sizeof open_screen_code, op_open_screen_stub,
+                          "screen opening");
         op_log("interface: stretched to the screen (Keep4x3=0)");
         return;
     }
