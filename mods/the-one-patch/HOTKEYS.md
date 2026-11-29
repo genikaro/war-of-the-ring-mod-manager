@@ -5,8 +5,8 @@ the mod manager, `Hotkeys.ini`, and the DLL that applies it. **Phase 2 is mostly
 tooltips show the key after the name (0.5.0, checked in game); letters on the building panels'
 buttons and on ability buttons (0.6.0) are checked in game; keys in ability tooltips are built
 but not checked on their own; letters on unit and worker orders and on the worker build page
-(0.7.0) are checked on the Light side. Letters and tooltip keys on the Fate powers are built but
-not checked in game. Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
+(0.7.0) are checked on the Light side. Letters and tooltip keys on the Fate powers are checked in
+game (2026-11-29). Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
 facts are from the same install's `Database\Hotkeys.lqr`.
 
 The game's hotkeys have three problems:

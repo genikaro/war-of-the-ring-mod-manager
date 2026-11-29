@@ -6,7 +6,7 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## Keys on the Fate powers (The One Patch)
 
-**Status: In progress.** Built; not checked in game yet.
+**Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29.
 
 **Goal.** The Fate powers panel (opened with `` ` `` or its button) was left out of phase 2 of
 [HOTKEYS.md](../mods/the-one-patch/HOTKEYS.md): its buttons show no letter and their tooltips'
