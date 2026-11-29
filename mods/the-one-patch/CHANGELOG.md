@@ -13,6 +13,11 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 - The mod's page in the mod manager (0.2.0): its settings grouped under Display and Controls,
   and a list of what the mod does, in English and Russian (`mod.json`).
 
+### Fixed
+
+- On a wide screen, an ability's cooldown sweep covers its own button again, instead of being
+  drawn a third wider and off to the side.
+
 ## [0.7.0] - 2026-11-28
 
 ### Added

@@ -22,8 +22,8 @@ game's framing, which fills the screen without showing the empty space around th
 coordinates for a 4:3 screen and was stretched to the width of a wide screen. With the patch it
 is drawn at its true proportions in a 4:3 area centered on the screen: menus get dark bars at
 the sides, and in game the console sits in the middle of the bottom edge while the world fills
-the whole screen. Clicks, the mouse cursor, text, word wrap and the minimap's markers follow
-the same layout, and labels shrink to fit their boxes as the game intends (it measured them
+the whole screen. Clicks, the mouse cursor, text, word wrap, the minimap's markers and the
+cooldown sweeps over abilities follow the same layout, and labels shrink to fit their boxes as the game intends (it measured them
 against the full screen width, so long Russian labels spilled out). Some parts follow the
 screen instead:
 
@@ -118,7 +118,8 @@ the building panels of both sides, and on Aragorn's ability buttons (`Q W E`, th
 and `E` gone once learned).
 
 Responsive orders, at 1920×1080 on 2026-11-29: a skirmish, where orders are carried out at once
-and the game starts and plays as before.
+and the game starts and plays as before. The cooldown sweeps over Grishnakh's abilities, on
+their own buttons, the same day.
 
 ## Known issues and next steps
 
@@ -172,6 +173,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 | `0x46C6ED`, `0x46C73F`, `0x46C90A` | The game's pointer helpers: "is the pointer over the HUD", minimap clicks |
 | `0x496D3A`, `0x5DA78F` | The icon that follows the pointer, and the cursor |
 | `0x4B7C86`, `0x4B70D7` calls in `0x498A83`, `0x498DBD`, `0x49AA49`, `0x499A76`; the vertices in `0x499D8D` | Minimap markers, alerts and the camera frame, remapped from stretched pixels into the interface area |
+| `0x5ABB52` call at `0x4BC143` in `0x4BBBD1` | The clock sweep over each ability on cooldown: 10 vertices per button from its normalized rectangle × the screen size (`0x41246E`); their x is remapped into the interface area before the vertex buffer is unlocked |
 | `0x47220C` | The messages panel's pixel size, for scrolling by whole pixels |
 | `0x5EF291` call in `0x5C99DD` | A 3D model's viewport in a screen: screen width × normalized x, remapped into the interface area when drawn on the screen |
 | `0x555CE1` | A cutscene speaker's 3D head: viewport = screen size × its frame's normalized rectangle |

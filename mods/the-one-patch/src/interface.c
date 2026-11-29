@@ -136,6 +136,20 @@ static const DWORD minimap_quad_sites[] = {
 #define MINIMAP_LINE_SITE  0x499D4D   /* 0x499A76 */
 #define MINIMAP_FRAME_SITE 0x499FBC   /* 0x499D8D camera frame */
 
+/* Ability cooldowns: 0x4BBBD1 (from the HUD render) builds the clock sweep over each recharging
+ * button, 10 vertices {x, y, z, rhw, color, u, v} per button, from its normalized rectangle times
+ * the screen size (GET_SCREEN_SIZE at 0x4BBC13): the stretched mapping, so the sweep was drawn a
+ * third wider and off to the side of its button. Just before the vertex buffer is unlocked, every
+ * vertex's x is moved into the interface area. */
+#define UNLOCK_VERTICES      0x5ABB52   /* esi = vertex buffer */
+#define COOLDOWN_UNLOCK_SITE 0x4BC143   /* in 0x4BBBD1, at its ebp: */
+#define COOLDOWN_OWNER       8          /*   [ebp+8] the sweeps' owner; +0x68 the list of sweeps */
+#define COOLDOWN_LIST        0x68       /*   (first node, its element at +8) */
+#define COOLDOWN_BUFFER      0x64       /*   [ebp-0x64] the vertex buffer: +8 stride, +0xC vertices it holds */
+#define COOLDOWN_VERTICES    0x60       /*   [ebp-0x60] the locked vertices */
+#define COOLDOWN_COUNT       0x54       /*   [ebp-0x54] vertices used, 10 per sweep (set only if any) */
+#define COOLDOWN_STRIDE      7          /* floats per vertex */
+
 DWORD op_get_render_size = GET_RENDER_SIZE, op_build_quad = BUILD_QUAD, op_glyph_position = GLYPH_POSITION,
       op_set_quad = SET_QUAD, op_set_line = SET_LINE, op_lock_vertices = LOCK_VERTICES;
 int op_interface_offset;          /* pixels left of the 4:3 interface area */
@@ -418,8 +432,36 @@ extern void op_layout_size_stub(void), op_mouse_size_stub(void), op_control_quad
     op_glyph_stub(void), op_text_box_left_stub(void), op_text_box_right_stub(void),
     op_pointer_arg_c_stub(void), op_pointer_arg_10_stub(void), op_pointer_field_stub(void),
     op_pointer_icon_stub(void), op_screen_size_ui_stub(void), op_speaker_x_stub(void),
-    op_quad_remap_stub(void), op_line_remap_stub(void), op_frame_remap_stub(void);
-DWORD op_get_screen_size = GET_SCREEN_SIZE;
+    op_quad_remap_stub(void), op_line_remap_stub(void), op_frame_remap_stub(void),
+    op_cooldown_remap_stub(void);
+DWORD op_get_screen_size = GET_SCREEN_SIZE, op_unlock_vertices = UNLOCK_VERTICES;
+
+/* frame = 0x4BBBD1's ebp, just before it unlocks the cooldown sweeps' vertices. */
+void __cdecl op_cooldown_vertices(BYTE *frame)
+{
+    /* With no sweep the game skips straight to the unlock and leaves the count unset. */
+    BYTE *owner = *(BYTE **)(frame + COOLDOWN_OWNER);
+    BYTE *first = owner ? *(BYTE **)(owner + COOLDOWN_LIST) : NULL;
+    if (!first || !*(void **)(first + 8))
+        return;
+    BYTE *buffer = *(BYTE **)(frame - COOLDOWN_BUFFER);
+    float *vertex = *(float **)(frame - COOLDOWN_VERTICES);
+    int count = *(int *)(frame - COOLDOWN_COUNT);
+    if (!buffer || *(DWORD *)(buffer + 8) != COOLDOWN_STRIDE * 4)
+        return;
+    int capacity = (int)*(DWORD *)(buffer + 0xC);
+    if (count > capacity)
+        count = capacity;
+    int w = 0, h = 0, *pw = &w, *ph = &h;
+    __asm__ volatile("call *%[fn]" : "+c"(pw), "+d"(ph) : [fn] "m"(op_get_screen_size) : "eax", "memory", "cc");
+    if (!vertex || count <= 0 || h <= 0 || w * 3 <= h * 4)
+        return;
+    int interface_width = (h * 4 + 1) / 3;
+    float scale = (float)interface_width / (float)w, offset = (float)((w - interface_width) / 2);
+    /* The game puts each x half a pixel left of a whole pixel; keep it so. */
+    for (int i = 0; i < count; i++, vertex += COOLDOWN_STRIDE)
+        vertex[0] = offset + (vertex[0] + 0.5f) * scale - 0.5f;
+}
 
 /* x = offset + x * scale, for a float at the given memory operand. */
 #define REMAP_X(mem) \
@@ -492,6 +534,15 @@ __asm__(
     REMAP_X("[edi+0x28]")
     REMAP_X("[edi+0x3C]")
     "    jmp dword ptr [_op_lock_vertices]\n"
+    /* Replaces "call UNLOCK_VERTICES" in 0x4BBBD1 (esi = buffer): the sweeps' x first. */
+    ".globl _op_cooldown_remap_stub\n"
+    "_op_cooldown_remap_stub:\n"
+    "    pushad\n"
+    "    push ebp\n"
+    "    call _op_cooldown_vertices\n"
+    "    add esp, 4\n"
+    "    popad\n"
+    "    jmp dword ptr [_op_unlock_vertices]\n"
     ".att_syntax prefix\n");
 
 __asm__(
@@ -710,6 +761,7 @@ void op_interface_install(void)
         patched += op_patch_call(minimap_quad_sites[i], SET_QUAD, op_quad_remap_stub, "minimap marker");
     patched += op_patch_call(MINIMAP_LINE_SITE, SET_LINE, op_line_remap_stub, "minimap line");
     patched += op_patch_call(MINIMAP_FRAME_SITE, LOCK_VERTICES, op_frame_remap_stub, "minimap camera frame");
-    total += 2;
+    patched += op_patch_call(COOLDOWN_UNLOCK_SITE, UNLOCK_VERTICES, op_cooldown_remap_stub, "ability cooldowns");
+    total += 3;
     op_log("interface: 4:3, %d of %d sites patched", patched, total);
 }
