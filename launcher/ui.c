@@ -3,9 +3,9 @@
  * 96 DPI, scaled with S() to the monitor's DPI. A sidebar on the left holds the title, the game,
  * the mods with a tick box each, and Play; right of it is a page: the game's, or the mod picked
  * in the sidebar, with what it does and its settings. ui_layout() lists the clickable items of
- * the current screen (the folder chooser or the key editor may be over it) and ui_paint() draws
- * from the same geometry, so what is drawn is what can be clicked. A mod's page is laid out by
- * the height of its text, in device pixels, and scrolls.
+ * the current screen (the folder chooser or the key editor may be over it, and an open dropdown
+ * list over everything) and ui_paint() draws from the same geometry, so what is drawn is what can
+ * be clicked. A mod's page is laid out by the height of its text, in device pixels, and scrolls.
  *
  * Fonts: Palatino Linotype for titles and names, Segoe UI for text, Marlett for the check
  * mark, the arrows and the window buttons (as glyphs they are drawn smooth, like text).
@@ -18,7 +18,7 @@
 /* The sidebar, left of SB: the title, the game, the mods and Play. */
 #define SB 268
 #define NAV_ROW 48
-#define LIST_TOP 210
+#define LIST_TOP 190
 #define LIST_BOTTOM 440
 #define PLAY_TOP 548
 
@@ -43,6 +43,9 @@
 /* The folder chooser: a box in the middle. */
 #define CH_L ((LW - 580) / 2)
 #define CH_R (LW - CH_L)
+
+/* A dropdown's open list: rows of this height, DROP_ROWS of them at most. */
+#define DROP_ROW 28
 
 #define HEX(h) RGB(((h) >> 16) & 0xFF, ((h) >> 8) & 0xFF, (h) & 0xFF)
 #define C_BG HEX(0x0B0E12)
@@ -89,7 +92,7 @@ void ui_window_size(int *width, int *height)
 /* The title in the sidebar and the page's header, where they have nothing to click. */
 int ui_drag_area(int x, int y)
 {
-    return y < S(x < S(SB) ? 112 : PAGE_TOP - 8);
+    return y < S(x < S(SB) ? 104 : PAGE_TOP - 8);
 }
 
 static int px(void)
@@ -407,25 +410,26 @@ static void toggle_switch(HDC dc, RECT r, int on, int hot, int disabled)
     }
 }
 
-static void arrow_at(HDC dc, const Item *it, RECT r, const WCHAR *glyph)
+/* A dropdown's box: its value, and an arrow that points up while its list is open. */
+static void dropdown_at(HDC dc, const Item *it, RECT r, const WCHAR *value, HFONT f)
 {
     if (!it)
         return;
-    int hot = state(it) & ST_HOVER;
-    gradient(dc, r, hot ? HEX(0x232C36) : HEX(0x1A222B), hot ? HEX(0x161D25) : HEX(0x10161C));
-    frame(dc, r, hot ? C_GOLD : C_GOLD_MID);
-    text(dc, f_arrow, hot ? C_CREAM : C_GOLD, glyph, r, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-}
-
-/* A value between two arrows: dark, with gold rules above and below. */
-static void value_box(HDC dc, const Item *it, RECT r, const WCHAR *value, HFONT f)
-{
-    int s = state(it);
-    fill(dc, r, HEX(0x0A0D11));
-    COLORREF edge = (s & (ST_HOVER | ST_FOCUS)) ? C_GOLD : C_GOLD_MID;
-    hline(dc, r.left, r.top, r.right, edge);
-    hline(dc, r.left, r.bottom - px(), r.right, edge);
-    text(dc, f, C_CREAM, value, inset(r, S(6)), DT_CENTER | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    int s = state(it), open = app.drop_id == it->id && app.drop_param == it->param;
+    int hot = (s & ST_HOVER) || open;
+    COLORREF edge = hot ? C_GOLD : C_GOLD_MID, ink = C_CREAM, mark = hot ? C_CREAM : C_GOLD;
+    if (s & ST_DISABLED) {
+        fill(dc, r, HEX(0x14171B));
+        edge = HEX(0x33363B);
+        ink = mark = HEX(0x5A5D62);
+    } else {
+        gradient(dc, r, hot ? HEX(0x232C36) : HEX(0x1A222B), hot ? HEX(0x161D25) : HEX(0x10161C));
+    }
+    frame(dc, r, edge);
+    RECT arrow = {r.right - S(32), r.top, r.right - S(6), r.bottom};
+    text(dc, f_arrow, mark, open ? L"5" : L"6", arrow, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    RECT field = {r.left + S(12), r.top, arrow.left - S(2), r.bottom};
+    text(dc, f, ink, value, field, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     focus_ring(dc, r, s);
 }
 
@@ -508,7 +512,7 @@ static struct {
 
 static int control_width(const ModOption *o)
 {
-    return o->type == OPTION_RESOLUTION ? 270 : o->type == OPTION_HOTKEYS ? 150 : 110;
+    return o->type == OPTION_RESOLUTION ? 250 : o->type == OPTION_HOTKEYS ? 150 : 60;
 }
 
 /* Where an option's label and hint go: the row's left part, beside its control. */
@@ -590,20 +594,16 @@ static RECT option_row(int o)
     return r;
 }
 
-/* An option's control: the switch, the key editor's button, or the resolution (part 0) and its
- * arrows (part -1 and 1). */
-static RECT option_control(const ModOption *option, int o, int part)
+/* An option's control: the switch, the key editor's button, or the resolution's dropdown. */
+static RECT option_control(const ModOption *option, int o)
 {
     RECT row = option_row(o);
     int right = S(PX1 - 20), mid = (row.top + row.bottom) / 2;
-    RECT r = {right - S(150), mid - S(17), right, mid + S(17)};
+    RECT r = {right - S(control_width(option)), mid - S(17), right, mid + S(17)};
     if (option->type == OPTION_TOGGLE) {
         r.left = right - S(44);
         r.top = mid - S(11);
         r.bottom = mid + S(11);
-    } else if (option->type == OPTION_RESOLUTION) {
-        r.left = part < 0 ? right - S(270) : part > 0 ? right - S(34) : right - S(236);
-        r.right = part < 0 ? right - S(236) : part > 0 ? right : right - S(34);
     }
     return r;
 }
@@ -670,10 +670,17 @@ void ui_reveal(int id, int param)
                 show_hotkey(r);
         return;
     }
+    if (id == ID_DROP_ITEM) {
+        if (param < app.drop_scroll)
+            app.drop_scroll = param;
+        if (param >= app.drop_scroll + DROP_ROWS)
+            app.drop_scroll = param - DROP_ROWS + 1;
+        return;
+    }
     if (app.page < 0 || app.overlay != OVERLAY_NONE)
         return;
     int top, bottom;
-    if (id == ID_TOGGLE || id == ID_CYCLE || id == ID_HK_OPEN) {
+    if (id == ID_TOGGLE || id == ID_CHOICE || id == ID_HK_OPEN) {
         top = pg.head[param] >= 0 ? pg.head[param] : pg.row[param];
         bottom = pg.row[param] + pg.row_h[param];
     } else if (id == ID_DEFAULTS) {
@@ -707,7 +714,7 @@ static RECT sheet_rect(int top)
 
 static void layout_sidebar(int focusable)
 {
-    add(ID_NAV_GAME, 0, L(18, 130, SB - 8, 178), focusable);
+    add(ID_NAV_GAME, 0, L(18, 110, SB - 8, 158), focusable);
 
     app.scroll_max = app.mod_count * NAV_ROW - (LIST_BOTTOM - LIST_TOP);
     if (app.scroll_max < 0)
@@ -756,11 +763,9 @@ static void layout_mod_page(int focusable)
         if (option->type == OPTION_TOGGLE) {
             add(ID_TOGGLE, o, clip(option_row(o), v), focusable);
         } else if (option->type == OPTION_HOTKEYS) {
-            add(ID_HK_OPEN, o, clip(option_control(option, o, 0), v), focusable);
+            add(ID_HK_OPEN, o, clip(option_control(option, o), v), focusable);
         } else {
-            add(ID_PREV, o, clip(option_control(option, o, -1), v), 0);
-            add(ID_CYCLE, o, clip(option_control(option, o, 0), v), focusable);
-            add(ID_NEXT, o, clip(option_control(option, o, 1), v), 0);
+            add(ID_CHOICE, o, clip(option_control(option, o), v), focusable);
         }
     }
     if (pg.defaults >= 0)
@@ -793,12 +798,42 @@ static void layout_hotkeys(void)
         add(ID_HK_KEEP, 0, L(x + 252, info + 34, x + 400, info + 60), ITEM_FOCUSABLE);
     }
     int foot = HK_BOTTOM - 48, flags = app.hk_preset_count ? 0 : ITEM_DISABLED;
-    add(ID_HK_PRESET_PREV, 0, L(x, foot, x + 26, foot + 34), flags);
-    add(ID_HK_PRESET, 0, L(x + 26, foot, x + 230, foot + 34), ITEM_FOCUSABLE | flags);
-    add(ID_HK_PRESET_NEXT, 0, L(x + 230, foot, x + 256, foot + 34), flags);
+    add(ID_HK_PRESET, 0, L(x, foot, x + 256, foot + 34), ITEM_FOCUSABLE | flags);
     add(ID_HK_APPLY, 0, L(x + 264, foot, x + 354, foot + 34), ITEM_FOCUSABLE | flags);
     add(ID_CANCEL, 0, L(HK_R - 16 - 100 - 8 - 100, foot, HK_R - 16 - 100 - 8, foot + 34), ITEM_FOCUSABLE);
     add(ID_SAVE, 0, L(HK_R - 16 - 100, foot, HK_R - 16, foot + 34), ITEM_FOCUSABLE | (app.hk_count ? 0 : ITEM_DISABLED));
+}
+
+/* The open dropdown list: under its box, or above it when there is no room below. Over the
+ * rest of the window lies an item that closes it. */
+static void layout_drop(void)
+{
+    const Item *box = app.drop_id != ID_NONE ? item(app.drop_id, app.drop_param) : NULL;
+    if (!box || (box->flags & ITEM_DISABLED) || app.drop_count <= 0) {
+        app.drop_id = ID_NONE;
+        return;
+    }
+    int rows = app.drop_count < DROP_ROWS ? app.drop_count : DROP_ROWS, pad = S(4), row = S(DROP_ROW);
+    int height = rows * row + 2 * pad;
+    RECT r = {box->rect.left, box->rect.bottom + S(2), box->rect.right, box->rect.bottom + S(2) + height};
+    if (r.bottom > S(LH - 14)) {
+        r.bottom = box->rect.top - S(2);
+        r.top = r.bottom - height;
+    }
+    app.drop_list = r;
+    if (app.drop_scroll > app.drop_count - rows)
+        app.drop_scroll = app.drop_count - rows;
+    if (app.drop_scroll < 0)
+        app.drop_scroll = 0;
+
+    RECT all = {0, 0, S(LW), S(LH)};
+    add(ID_DROP_BACK, 0, all, 0);
+    add(ID_PANEL, 0, r, 0);
+    int right = r.right - pad - (app.drop_count > rows ? S(8) : 0);
+    for (int i = 0; i < rows; i++) {
+        RECT line = {r.left + pad, r.top + pad + i * row, right, r.top + pad + (i + 1) * row};
+        add(ID_DROP_ITEM, app.drop_scroll + i, line, 0);
+    }
 }
 
 void ui_layout(void)
@@ -837,6 +872,7 @@ void ui_layout(void)
     add(ID_LANG, 1, L(LW - 134, 14, LW - 106, 40), ITEM_FOCUSABLE);
     add(ID_MINIMIZE, 0, L(LW - 14 - 72, 12, LW - 14 - 36, 40), 0);
     add(ID_CLOSE, 0, L(LW - 14 - 36, 12, LW - 14, 40), 0);
+    layout_drop();
 }
 
 /* ---- Painting ------------------------------------------------------------------------------ */
@@ -918,16 +954,15 @@ static void paint_sidebar(HDC dc)
     diamond(dc, mid, y, S(2), HEX(0x13181F));
 
     /* The game. */
-    section(dc, T(T_SECTION_GAME), 28, 108, SB - 18);
     const Item *game = item(ID_NAV_GAME, 0);
     int gs = state(game);
     nav_row(dc, game->rect, app.page == PAGE_GAME, gs & (ST_HOVER | ST_PRESSED));
-    RECT glyph = L(26, 138, 52, 170);
+    RECT glyph = L(26, 118, 52, 150);
     if (app.game_ok)
         text(dc, f_check, C_GOOD, L"a", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
     else if (!app.detecting)
         text(dc, f_nav, C_WARN, L"!", glyph, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    text(dc, f_nav, C_CREAM, T(T_GAME_PAGE), L(60, 135, SB - 16, 156), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    text(dc, f_nav, C_CREAM, T(T_GAME_PAGE), L(60, 115, SB - 16, 136), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     WCHAR line[160];
     COLORREF ink = C_MUTED;
     if (app.game_ok && app.game_version[0]) {
@@ -939,11 +974,11 @@ static void paint_sidebar(HDC dc)
         str_copy(line, T(app.detecting ? T_LOOKING : T_NOT_FOUND), 160);
         ink = app.detecting ? C_MUTED : C_WARN;
     }
-    text(dc, f_small, ink, line, L(60, 156, SB - 16, 173), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    text(dc, f_small, ink, line, L(60, 136, SB - 16, 153), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     focus_ring(dc, inset(game->rect, S(3)), gs);
 
     /* The mods. */
-    section(dc, T(T_SECTION_MODS), 28, 188, SB - 18);
+    section(dc, T(T_SECTION_MODS), 28, 168, SB - 18);
     if (!app.mod_count)
         text(dc, f_small, C_DIM, T(T_NO_MODS), L(28, LIST_TOP + 4, SB - 18, LIST_TOP + 44), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
     int saved = SaveDC(dc);
@@ -1001,7 +1036,8 @@ static void paint_sidebar(HDC dc)
 static void page_header(HDC dc, const WCHAR *title, int title_right, const WCHAR *line, const WCHAR *warning)
 {
     text(dc, f_page, C_GOLD, title, L(PX0, 40, title_right, 84), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
-    text(dc, f_small, C_MUTED, line, L(PX0, 84, PX1, 104), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    if (line && line[0])
+        text(dc, f_small, C_MUTED, line, L(PX0, 84, PX1, 104), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (warning && warning[0])
         text(dc, f_small, C_WARN, warning, L(PX0, 104, PX1, 122), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     hline(dc, S(PX0), S(PAGE_TOP - 6), S(PX1), C_EDGE);
@@ -1009,7 +1045,7 @@ static void page_header(HDC dc, const WCHAR *title, int title_right, const WCHAR
 
 static void paint_game_page(HDC dc)
 {
-    page_header(dc, T(T_GAME_PAGE), PX1, T(T_GAME_ABOUT), NULL);
+    page_header(dc, T(T_GAME_PAGE), PX1, NULL, NULL);
 
     section(dc, T(T_SECTION_FOLDER), PX0, 150, PX1);
     RECT panel = L(PX0, 170, PX1, 242);
@@ -1035,11 +1071,9 @@ static void paint_game_page(HDC dc)
         text(dc, f_small, C_DIM, T(T_NOT_FOUND_HINT), L(PX0 + 56, 201, right, 240), DT_LEFT | DT_WORDBREAK | DT_EDITCONTROL);
     }
     button(dc, item(ID_CHANGE, 0), T(app.game_ok ? T_CHANGE : T_FIND_GAME), !app.game_ok, f_button);
-    if (app.game_ok)
-        text(dc, f_small, C_MUTED, T(T_DROP_TIP), L(PX0, 250, PX1, 270), DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
 
-    section(dc, T(T_SECTION_STARTS), PX0, 296, PX1);
-    int y = 324, any = 0;
+    section(dc, T(T_SECTION_STARTS), PX0, 272, PX1);
+    int y = 300, any = 0;
     for (int m = 0; m < app.mod_count && y < 500; m++) {
         const Mod *mod = &app.mods[m];
         if (!mod->enabled || mod->dll_missing)
@@ -1087,20 +1121,15 @@ static void paint_option(HDC dc, const Mod *mod, int o)
             RECT lit = {row.left, row.top + px(), row.right, row.bottom - (pg.last[o] ? px() : 0)};
             fill(dc, lit, C_HOVER);
         }
-        RECT sw = option_control(option, o, 0);
-        RECT word = {sw.left - S(70), sw.top - S(4), sw.left - S(10), sw.bottom + S(4)};
-        text(dc, f_small, on ? C_CREAM : C_MUTED, T(on ? T_ON : T_OFF), word, DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-        toggle_switch(dc, sw, on, s & ST_HOVER, 0);
+        toggle_switch(dc, option_control(option, o), on, s & ST_HOVER, 0);
         if (s & ST_FOCUS)
             frame(dc, inset(row, S(3)), C_DIM);
     } else if (option->type == OPTION_HOTKEYS) {
-        button_at(dc, item(ID_HK_OPEN, o), option_control(option, o, 0), T(T_CHANGE_KEYS), 0, f_button);
+        button_at(dc, item(ID_HK_OPEN, o), option_control(option, o), T(T_CHANGE_KEYS), 0, f_button);
     } else {
         WCHAR value[80];
         resolution_text(app.value_a[o], app.value_b[o], value);
-        arrow_at(dc, item(ID_PREV, o), option_control(option, o, -1), L"3");
-        arrow_at(dc, item(ID_NEXT, o), option_control(option, o, 1), L"4");
-        value_box(dc, item(ID_CYCLE, o), option_control(option, o, 0), value, f_body);
+        dropdown_at(dc, item(ID_CHOICE, o), option_control(option, o), value, f_body);
     }
     text(dc, f_body, C_CREAM, LOCAL(option->label), label, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     if (pg.hint_h[o])
@@ -1381,12 +1410,60 @@ static void paint_hotkeys(HDC dc)
     button(dc, item(ID_HK_KEEP, 0), T(T_HK_KEEP), 0, f_button);
 
     const Item *preset = item(ID_HK_PRESET, 0);
-    arrow_at(dc, item(ID_HK_PRESET_PREV, 0), item(ID_HK_PRESET_PREV, 0)->rect, L"3");
-    arrow_at(dc, item(ID_HK_PRESET_NEXT, 0), item(ID_HK_PRESET_NEXT, 0)->rect, L"4");
-    value_box(dc, preset, preset->rect, app.hk_preset_count ? LOCAL(app.hk_presets[app.hk_preset].name) : L"", f_small);
+    dropdown_at(dc, preset, preset->rect, app.hk_preset_count ? LOCAL(app.hk_presets[app.hk_preset].name) : L"", f_small);
     button(dc, item(ID_HK_APPLY, 0), T(T_HK_APPLY), 0, f_button);
     button(dc, item(ID_CANCEL, 0), T(T_CANCEL), 0, f_button);
     button(dc, item(ID_SAVE, 0), T(T_SAVE), 1, f_button);
+}
+
+/* ---- The open dropdown list ---------------------------------------------------------------- */
+
+int ui_drop_current(void)
+{
+    if (app.drop_id == ID_HK_PRESET)
+        return app.hk_preset;
+    for (int i = 0; i < app.mode_count; i++)
+        if (app.mode_w[i] == app.value_a[app.drop_param] && app.mode_h[i] == app.value_b[app.drop_param])
+            return i;
+    return 0;
+}
+
+/* A row is lit when highlighted; the current entry has the gold bar, as in the sidebar. */
+static void paint_drop(HDC dc)
+{
+    if (app.drop_id == ID_NONE)
+        return;
+    RECT r = app.drop_list;
+    HFONT f = app.drop_id == ID_CHOICE ? f_body : f_small;
+    int current = ui_drop_current();
+    fill(dc, r, C_OVERLAY);
+    frame(dc, r, C_GOLD_MID);
+    for (int i = 0; i < app.item_count; i++) {
+        const Item *it = &app.items[i];
+        if (it->id != ID_DROP_ITEM)
+            continue;
+        int n = it->param, lit = n == app.drop_hot;
+        RECT row = it->rect;
+        if (lit)
+            fill(dc, row, C_SELECT);
+        if (n == current) {
+            RECT bar = {row.left, row.top, row.left + S(3), row.bottom};
+            fill(dc, bar, C_GOLD);
+        }
+        WCHAR value[96];
+        if (app.drop_id == ID_CHOICE)
+            resolution_text(app.mode_w[n], app.mode_h[n], value);
+        else
+            str_copy(value, LOCAL(app.hk_presets[n].name), 96);
+        RECT field = {row.left + S(12), row.top, row.right - S(8), row.bottom};
+        text(dc, f, lit || n == current ? C_CREAM : C_DIM, value, field, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
+    }
+    if (app.drop_count > DROP_ROWS) {
+        int track = r.bottom - r.top - S(12), thumb = track * DROP_ROWS / app.drop_count;
+        int at = r.top + S(6) + (track - thumb) * app.drop_scroll / (app.drop_count - DROP_ROWS);
+        RECT bar = {r.right - S(9), at, r.right - S(6), at + thumb};
+        fill(dc, bar, C_GOLD_DARK);
+    }
 }
 
 void ui_paint(HDC dc, DWORD *pixels, int width, int height)
@@ -1407,4 +1484,5 @@ void ui_paint(HDC dc, DWORD *pixels, int width, int height)
             paint_hotkeys(dc);
     }
     paint_caption(dc);
+    paint_drop(dc);
 }

@@ -61,6 +61,7 @@ static void set_status(int kind, const WCHAR *text)
 
 static void open_overlay(int overlay)
 {
+    app.drop_id = ID_NONE;
     if (app.overlay == OVERLAY_NONE) {
         return_focus_id = app.focus_id;
         return_focus_param = app.focus_param;
@@ -72,6 +73,7 @@ static void open_overlay(int overlay)
 
 static void close_overlay(void)
 {
+    app.drop_id = ID_NONE;
     app.overlay = OVERLAY_NONE;
     app.focus_id = return_focus_id;
     app.focus_param = return_focus_param;
@@ -231,18 +233,6 @@ static void toggle_mod(int m)
     ini_write(L"Mods", app.mods[m].id, app.mods[m].enabled ? L"1" : L"0");
 }
 
-static void cycle(int o, int step)
-{
-    int at = 0;
-    for (int i = 0; i < app.mode_count; i++)
-        if (app.mode_w[i] == app.value_a[o] && app.mode_h[i] == app.value_b[o])
-            at = i;
-    at = (at + step + app.mode_count) % app.mode_count;
-    app.value_a[o] = app.mode_w[at];
-    app.value_b[o] = app.mode_h[at];
-    save_option(o);
-}
-
 static void settings_defaults(void)
 {
     const Mod *mod = &app.mods[app.page];
@@ -251,6 +241,79 @@ static void settings_defaults(void)
         app.value_b[o] = 0;
         save_option(o);
     }
+}
+
+/* ---- Dropdown lists: the resolution and the key editor's preset ---------------------------- */
+
+/* The list opens with the current entry highlighted, in the middle of the rows shown. */
+static void open_drop(int id, int param)
+{
+    app.drop_id = id;
+    app.drop_param = param;
+    app.drop_count = id == ID_CHOICE ? app.mode_count : app.hk_preset_count;
+    app.drop_hot = ui_drop_current();
+    app.drop_scroll = app.drop_hot - DROP_ROWS / 2;
+}
+
+static void drop_pick(int i)
+{
+    if (i < 0 || i >= app.drop_count)
+        return;
+    if (app.drop_id == ID_CHOICE) {
+        app.value_a[app.drop_param] = app.mode_w[i];
+        app.value_b[app.drop_param] = app.mode_h[i];
+        save_option(app.drop_param);
+    } else if (app.drop_id == ID_HK_PRESET) {
+        app.hk_preset = i;
+    }
+    app.drop_id = ID_NONE;
+}
+
+/* The keys while a list is open: they move its highlight, pick, or close it. */
+static void drop_key(WPARAM key)
+{
+    int hot = app.drop_hot;
+    switch (key) {
+    case VK_UP:
+        hot--;
+        break;
+    case VK_DOWN:
+        hot++;
+        break;
+    case VK_PRIOR:
+        hot -= DROP_ROWS - 1;
+        break;
+    case VK_NEXT:
+        hot += DROP_ROWS - 1;
+        break;
+    case VK_HOME:
+        hot = 0;
+        break;
+    case VK_END:
+        hot = app.drop_count - 1;
+        break;
+    case VK_RETURN:
+    case VK_SPACE:
+        drop_pick(app.drop_hot);
+        app.show_focus = 1;
+        redraw();
+        return;
+    case VK_ESCAPE:
+    case VK_TAB:
+        app.drop_id = ID_NONE;
+        app.show_focus = 1;
+        redraw();
+        return;
+    default:
+        return;
+    }
+    if (hot >= app.drop_count)
+        hot = app.drop_count - 1;
+    if (hot < 0)
+        hot = 0;
+    app.drop_hot = hot;
+    ui_reveal(ID_DROP_ITEM, hot);
+    redraw();
 }
 
 /* ---- The key editor ------------------------------------------------------------------------ */
@@ -494,12 +557,15 @@ static void activate(int id, int param)
         app.value_a[param] = !app.value_a[param];
         save_option(param);
         break;
-    case ID_PREV:
-        cycle(param, -1);
+    case ID_CHOICE:
+    case ID_HK_PRESET:
+        open_drop(id, param);
         break;
-    case ID_NEXT:
-    case ID_CYCLE:
-        cycle(param, 1);
+    case ID_DROP_ITEM:
+        drop_pick(param);
+        break;
+    case ID_DROP_BACK:
+        app.drop_id = ID_NONE;
         break;
     case ID_DEFAULTS:
         settings_defaults();
@@ -533,13 +599,6 @@ static void activate(int id, int param)
         if (app.hk_pending >= 0)
             hotkey_decide(id);
         break;
-    case ID_HK_PRESET_PREV:
-        app.hk_preset = (app.hk_preset + app.hk_preset_count - 1) % app.hk_preset_count;
-        break;
-    case ID_HK_PRESET:
-    case ID_HK_PRESET_NEXT:
-        app.hk_preset = (app.hk_preset + 1) % app.hk_preset_count;
-        break;
     case ID_HK_APPLY:
         hk_apply_preset(app.hk_preset);
         wsprintfW(app.hk_note, T(T_HK_PRESET_DONE), LOCAL(app.hk_presets[app.hk_preset].name));
@@ -564,15 +623,18 @@ static const Item *hit(int x, int y)
 
 static int clickable(const Item *it)
 {
-    return it && it->id != ID_PANEL && it->id != ID_BACKDROP && !(it->flags & ITEM_DISABLED);
+    return it && it->id != ID_PANEL && it->id != ID_BACKDROP && it->id != ID_DROP_BACK && !(it->flags & ITEM_DISABLED);
 }
 
+/* In an open list the pointer moves the highlight, which the keys move too. */
 static void set_hover(const Item *it)
 {
     int id = it ? it->id : ID_NONE, param = it ? it->param : 0;
     if (id != app.hover_id || param != app.hover_param) {
         app.hover_id = id;
         app.hover_param = param;
+        if (id == ID_DROP_ITEM)
+            app.drop_hot = param;
         InvalidateRect(app.window, NULL, FALSE);
     }
 }
@@ -643,6 +705,10 @@ static int hotkeys_key(WPARAM key)
 static void key_down(WPARAM key)
 {
     int shift = GetKeyState(VK_SHIFT) < 0;
+    if (app.drop_id != ID_NONE) {
+        drop_key(key);
+        return;
+    }
     if (app.overlay == OVERLAY_HOTKEYS && hotkeys_key(key))
         return;
     switch (key) {
@@ -657,13 +723,7 @@ static void key_down(WPARAM key)
         break;
     case VK_LEFT:
     case VK_RIGHT:
-        if (app.focus_id == ID_CYCLE) {
-            cycle(app.focus_param, key == VK_LEFT ? -1 : 1);
-            app.show_focus = 1;
-            redraw();
-        } else {
-            move_focus(key == VK_LEFT ? -1 : 1);
-        }
+        move_focus(key == VK_LEFT ? -1 : 1);
         break;
     case VK_SPACE:
     case VK_RETURN:
@@ -771,6 +831,11 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         break;
     case WM_LBUTTONDOWN: {
         const Item *it = hit((short)LOWORD(lparam), (short)HIWORD(lparam));
+        if (it && it->id == ID_DROP_BACK) {
+            app.drop_id = ID_NONE;      /* a click outside an open list only closes it */
+            redraw();
+            return 0;
+        }
         if (app.overlay == OVERLAY_HOTKEYS) {
             int deciding = it && (it->id == ID_HK_SWAP || it->id == ID_HK_TAKE || it->id == ID_HK_KEEP);
             if (app.hk_capture >= 0 || (app.hk_pending >= 0 && !deciding)) {
@@ -784,9 +849,6 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
             app.press_param = it->param;
             if (it->flags & ITEM_FOCUSABLE) {
                 app.focus_id = it->id;
-                app.focus_param = it->param;
-            } else if (it->id == ID_PREV || it->id == ID_NEXT) {
-                app.focus_id = ID_CYCLE;    /* so the arrow keys go on from there */
                 app.focus_param = it->param;
             }
             app.show_focus = 0;
@@ -802,7 +864,9 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         app.press_id = ID_NONE;
         ReleaseCapture();
         const Item *it = hit((short)LOWORD(lparam), (short)HIWORD(lparam));
-        if (it && it->id == id && it->param == param)
+        if (it && it->id == ID_DROP_ITEM && id == ID_DROP_ITEM)
+            activate(id, it->param);    /* pressed on one entry of a list, let go on another */
+        else if (it && it->id == id && it->param == param)
             activate(id, param);
         else
             InvalidateRect(window, NULL, FALSE);
@@ -819,7 +883,11 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         POINT p = {(short)LOWORD(lparam), (short)HIWORD(lparam)};
         int delta = (short)HIWORD(wparam);
         ScreenToClient(window, &p);
-        if (app.overlay == OVERLAY_HOTKEYS) {
+        if (app.drop_id != ID_NONE) {
+            app.drop_scroll -= delta * 3 / WHEEL_DELTA;
+            redraw();
+            set_hover(hit(p.x, p.y));
+        } else if (app.overlay == OVERLAY_HOTKEYS) {
             hotkeys_scroll(-delta * 78 / WHEEL_DELTA);
         } else if (app.overlay == OVERLAY_NONE) {
             if (p.x >= app.mod_list.left && p.x < app.mod_list.right && p.y >= app.mod_list.top &&

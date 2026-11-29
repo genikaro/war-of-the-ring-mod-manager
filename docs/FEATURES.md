@@ -4,6 +4,45 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Dropdown lists, and fewer labels
+
+**Status: Done** (in the mod manager's next release). Checked on 2026-11-29 with screenshots at
+96 DPI, in English and Russian: both pages, the resolution list open (below its box) and
+scrolled with the wheel, picked with a click (`TheOnePatch.ini` got 1600 × 900) and with Enter,
+Down, Down, Enter (1366 × 768); Esc and a click outside close it, and that click does not reach
+the switch under it. The preset list opens above its box, and **Use** applied the preset picked.
+Not checked: other DPIs.
+
+**Goal.** A value picked from a list is picked by stepping through it with arrows: the
+resolution on a mod's page (up to 40 sizes) and the preset in the key editor. Show the whole
+list instead, and take away the labels that only repeat what is already on screen.
+
+**Design.**
+
+- A dropdown: a box with the value and a down arrow. A click, Space or Enter opens its list
+  under the box (above it when there is no room below), with the current entry marked by a
+  gold bar; up to 9 rows show, the rest scroll with the wheel. A click on an entry, or Enter,
+  picks it; a click anywhere else, Esc or Tab closes the list. The arrow keys, Page Up/Down,
+  Home and End move through the list; the pointer and the keys share one highlight.
+- The resolution is a dropdown; the pick is written to the mod's `.ini` at once, as before.
+- The key editor's preset is a dropdown, and **Use** still applies the chosen preset.
+- The labels that go: the On / Off words beside each switch (the switch shows it), the GAME
+  heading over the sidebar's one game row (it says "The game"; the row and the mod list move up),
+  the line under the game page's title, and the game page's tip about dropping `Rings.exe`
+  (the folder chooser and the "Game not found" text still say it). The One Patch's Resolution
+  hint ("Desktop uses your screen's own resolution") goes too: the list says "Desktop (1920 ×
+  1080)".
+
+**Files.** `launcher/ui.c` (the dropdown's layout and painting, the labels), `launcher/main.c`
+(opening, keys, the wheel, picking), `launcher/launcher.h` (ids and the open list's state),
+`launcher/text.c` (strings no longer used), `mods/the-one-patch/mod.json` (the hint),
+`docs/CHANGELOG.md`, `mods/the-one-patch/CHANGELOG.md`.
+
+**Checks.** Screenshots at 96 DPI, English and Russian: both pages and the key editor, each list
+open, the resolution list scrolled; `TheOnePatch.ini` after picking a resolution; a preset
+picked and applied with **Use**; the keys (open with Enter, move, pick, Esc) and a click outside
+closing the list.
+
 ## Faster loading (The One Patch)
 
 **Status: In progress.** Built and checked outside the game (2026-11-29): a test program mapped

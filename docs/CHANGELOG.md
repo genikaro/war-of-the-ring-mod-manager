@@ -6,6 +6,14 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+### Changed
+
+- The resolution on a mod's page and the key editor's preset are picked from a dropdown list,
+  instead of being stepped through one at a time with arrows.
+- Fewer labels: the On / Off words beside the switches, the GAME heading over the game in the
+  sidebar, and the line under the game page's title and its tip about dropping `Rings.exe` are
+  gone. The mod list starts higher, with room for one more mod.
+
 ## [0.2.0] - 2026-11-28
 
 ### Changed

@@ -26,13 +26,13 @@
 /* ---- Strings (text.c) ------------------------------------------------------------------- */
 
 enum {
-    T_WINDOW_TITLE, T_TITLE, T_SUBTITLE, T_SECTION_GAME, T_SECTION_MODS,
+    T_WINDOW_TITLE, T_TITLE, T_SUBTITLE, T_SECTION_MODS,
     T_CHANGE, T_FIND_GAME, T_LOOKING, T_NOT_FOUND, T_NOT_FOUND_HINT,
     T_VERSION_KNOWN, T_VERSION_UNKNOWN,
     T_PLAY, T_STARTING, T_OPEN_MODS, T_OPEN_LOG,
     T_NO_MODS, T_DLL_MISSING, T_MADE_FOR,
-    T_GAME_PAGE, T_GAME_ABOUT, T_SECTION_FOLDER, T_SECTION_STARTS, T_STARTS_NONE, T_GAME_HINT,
-    T_MOD_VERSION, T_MOD_GAME, T_USE_MOD, T_ON, T_OFF, T_SECTION_SETTINGS, T_SECTION_FEATURES,
+    T_GAME_PAGE, T_SECTION_FOLDER, T_SECTION_STARTS, T_STARTS_NONE, T_GAME_HINT,
+    T_MOD_VERSION, T_MOD_GAME, T_USE_MOD, T_SECTION_SETTINGS, T_SECTION_FEATURES,
     T_OPEN_MOD_FOLDER,
     T_CHOOSE_TITLE, T_CHOOSE_HINT, T_CHOOSE_NONE, T_CHOOSE_SEVERAL, T_BROWSE, T_CANCEL,
     T_DROP_TIP, T_PICK_TITLE, T_PICKED_NO_GAME, T_PICKED_NO_DATA,
@@ -172,13 +172,16 @@ enum {
     ID_NONE, ID_BACKDROP, ID_PANEL, ID_LANG, ID_MINIMIZE, ID_CLOSE,
     ID_CHANGE, ID_NAV_GAME, ID_MOD, ID_MOD_PAGE, ID_OPEN_MODS, ID_OPEN_LOG, ID_PLAY,
     ID_INSTALL, ID_BROWSE, ID_CANCEL,
-    ID_MOD_ENABLE, ID_MOD_FOLDER, ID_TOGGLE, ID_PREV, ID_NEXT, ID_CYCLE, ID_DEFAULTS, ID_SAVE,
+    ID_MOD_ENABLE, ID_MOD_FOLDER, ID_TOGGLE, ID_CHOICE, ID_DEFAULTS, ID_SAVE,
     ID_HK_OPEN, ID_HK_SEARCH, ID_HK_SHEET, ID_HK_KEY, ID_HK_RESET, ID_HK_CLEAR,
-    ID_HK_SWAP, ID_HK_TAKE, ID_HK_KEEP, ID_HK_PRESET_PREV, ID_HK_PRESET, ID_HK_PRESET_NEXT, ID_HK_APPLY
+    ID_HK_SWAP, ID_HK_TAKE, ID_HK_KEEP, ID_HK_PRESET, ID_HK_APPLY,
+    ID_DROP_BACK, ID_DROP_ITEM
 };
 
 #define ITEM_FOCUSABLE 1
 #define ITEM_DISABLED 2
+
+#define DROP_ROWS 9             /* the rows a dropdown's open list shows; the rest scroll */
 
 typedef struct {
     int id, param, flags;
@@ -236,6 +239,12 @@ typedef struct {
     int hk_row_count, hk_row_key[MAX_HK_ROWS], hk_row_top[MAX_HK_ROWS];   /* key -1 = a group's title */
     int hk_row_group[MAX_HK_ROWS];
     RECT hk_list;
+
+    /* The open dropdown list, over everything: the box it belongs to (ID_CHOICE with its option,
+     * or ID_HK_PRESET), or ID_NONE when no list is open. drop_hot is the highlighted entry,
+     * drop_scroll the first one shown. */
+    int drop_id, drop_param, drop_hot, drop_scroll, drop_count;
+    RECT drop_list;
 } App;
 
 extern App app;
@@ -247,6 +256,7 @@ void ui_layout(void);
 void ui_paint(HDC dc, DWORD *pixels, int width, int height);
 int ui_drag_area(int x, int y);              /* 1 where an empty spot moves the window */
 void ui_reveal(int id, int param);           /* scrolls a list or the page to show that item */
+int ui_drop_current(void);                  /* the entry of the open dropdown list that is set now */
 
 /* A mod's text in the current language, or English when it has none. */
 #define LOCAL(text) ((text)[lang][0] ? (text)[lang] : (text)[0])

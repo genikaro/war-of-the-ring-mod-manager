@@ -56,7 +56,7 @@ What the mod manager reads from each mod folder:
 | `version` | Shown next to the name. |
 | `game.version` | The `Rings.exe` build the mod was made for; the list warns when the game is a different known build. |
 | `dll`, `settings` | The mod's DLL and its `.ini`, both in the mod's folder. The DLL's log is its name with `.log`. |
-| `options` | The settings on the mod's page, written to the `.ini` as they are changed. Each one is a `toggle` (`section`, `key`, `default`), a `resolution` (`section`, `width`, `height`; 0 × 0 means the desktop's) or `hotkeys` (`keys`: the mod's `hotkeys.json`, which opens the key editor; see `launcher/hotkeys.c`), with a `label`, a `hint` and an optional `group`: the heading of the panel it is in, shared by the options after it with the same `group`. |
+| `options` | The settings on the mod's page, written to the `.ini` as they are changed. Each one is a `toggle` (`section`, `key`, `default`), a `resolution` (`section`, `width`, `height`; 0 × 0 means the desktop's) or `hotkeys` (`keys`: the mod's `hotkeys.json`, which opens the key editor; see `launcher/hotkeys.c`), with a `label`, an optional `hint` and an optional `group`: the heading of the panel it is in, shared by the options after it with the same `group`. |
 | `features` | What the mod does, listed on its page: each a `title` and a `text`. |
 
 ## Building
