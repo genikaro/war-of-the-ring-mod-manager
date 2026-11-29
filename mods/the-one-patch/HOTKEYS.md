@@ -273,7 +273,7 @@ The main reverse-engineering work.
 changes when the key is changed. The tooltip half is checked in a Light skirmish: the Citadel's
 worker «Работник-человек (F1)», heroes «Фродо Бэггинс (F)» and «Гимли (G)», a worker's orders
 «Удержание позиций (H)», «Охрана (Y)», «Патрулирование (T)», «Сбор ресурсов (Z)»; Force attack,
-which has no key, shows none. The Dark side and research buttons are not checked yet.
+which has no key of its own, showed none (it now shows the attack-move key as a hint). The Dark side and research buttons are not checked yet.
 
 ### What phase 2 builds on
 
@@ -400,7 +400,16 @@ showing `W` and `E` until learned).
   9 Hold ground (`0x51723F`, as `HOLD_GROUND`'s callback), 10 Guard (mode 2), 11 Patrol (mode 3);
   workers also have slot 7 Harvest (mode `0xA`, as `HARVEST`). `0x4A63D0` fills the workers'
   slots 7-11 with art `0x139`, `0x136`, `0x13D`, `0x138`, `0x13A` (Light) or `0x12A`, `0x127`,
-  `0x12E`, `0x129`, `0x12B` (Dark).
+  `0x12E`, `0x129`, `0x12B` (Dark). No key callback sets cursor mode 4 (the keys set modes 1, 2,
+  3, 5, 6 and `0xA`), so Force attack really has no key; `FORCEATTACKMOVE_MODIFIER` (`A`) only
+  changes a move order while it is held. The button now shows that key as a hint, and its
+  tooltip title (GameConsole 8100, «Принудительная атака») ends with it, because both attack on
+  the way.
+- **The Dark Banner.** Slots 0-3 of a unit call `0x49D343` with the slot, as the
+  `USE_BATTLE_GEAR_N` keys do. Before it looks at the unit's abilities, it starts placing a War
+  Post (building 1, `0x4AFB39`, the Dark Banner, GameConsole 3000) when the unit is a Goblin
+  Slavemaster (Units 50, `0x32`) and the slot is 0; the click handler gives that button a
+  building's tooltip (`0x49C7BE`). So the Slavemaster's slot 0 always has `USE_BATTLE_GEAR_1`.
 - **The worker build page** is not in the action slots: with only workers selected, buttons
   `0x68`-`0x76` in the console's middle (where a group's portraits are otherwise; `0x67` is the
   worker's portrait) build entries 1-15 of the side's list. The lists are at `0xBC1468` (Light)

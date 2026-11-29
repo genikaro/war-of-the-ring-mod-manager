@@ -25,6 +25,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
   drawn a third wider and off to the side.
 - When a game starts, the ground is drawn to the screen's edges at once. It used to be missing
   outside the 4:3 area of a wide screen, and sometimes everywhere, until the camera moved.
+- The Goblin Slavemaster's Dark Banner button shows its key (the first ability key, which
+  places it), and so does the title of its tooltip.
 
 ### Changed
 
@@ -34,6 +36,9 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 - Files the game reads a few bytes at a time are read whole at once and served from memory,
   instead of a call into Windows for every few bytes; the game's database loads in about 40 ms
   instead of 0.8 s.
+- The attack button of units and workers shows the attack-move key (`A`) as a hint, on the
+  button and in its tooltip title: it has no key of its own, and holding that key while
+  ordering a move also attacks on the way.
 
 ## [0.7.0] - 2026-11-28
 

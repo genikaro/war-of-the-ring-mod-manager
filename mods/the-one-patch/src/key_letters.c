@@ -19,8 +19,11 @@
  *   as the key USE_BATTLE_GEAR_N+1 does (both call 0x49D343 with N). The key buys an ability not
  *   bought yet, and uses a bought one only when its spell is clicked; so a passive ability gets a
  *   letter only until it is bought. The unit's own ability list says which spell is at each place.
- * - Workers and other units have the same order buttons: slot 9 Hold ground, 10 Guard, 11 Patrol
- *   (8 Force attack has no key), and workers slot 7 Harvest. With only workers selected, the
+ *   The Goblin Slavemaster's slot 0 is not an ability: 0x49D343 starts placing a War Post there
+ *   (the Dark Banner), so it always gets USE_BATTLE_GEAR_1.
+ * - Workers and other units have the same order buttons: slot 9 Hold ground, 10 Guard, 11 Patrol,
+ *   and workers slot 7 Harvest. 8 Force attack has no key; it shows the key held for attack-move
+ *   as a hint. With only workers selected, the
  *   console's middle shows the build page: button 0x68 + i places entry i + 1 of the side's list
  *   at BUILD_LISTS, whose building's BUILD_* key hotkey_buttons.h gives.
  *
@@ -92,8 +95,9 @@
 #define KEY_HOLD_GROUND 91       /* GUARD 92 and PATROL 93 follow */
 
 /* The order buttons of workers and other units (0x49C0C1, 0x49C746, 0x49CB8B): slot 7 Harvest
- * (workers only), 8 Force attack (no key), 9 Hold ground, 10 Guard, 11 Patrol. */
+ * (workers only), 8 Force attack (no key of its own), 9 Hold ground, 10 Guard, 11 Patrol. */
 #define ORDER_SLOT_HARVEST 7
+#define ORDER_SLOT_ATTACK 8      /* Force attack: no key presses it; the attack-move key as a hint */
 #define ORDER_SLOT_HOLD_GROUND 9
 #define ORDER_SLOTS_WITH_KEYS 3  /* Hold ground, Guard, Patrol */
 
@@ -411,6 +415,11 @@ static BYTE *ability_unit(void)
     return NULL;
 }
 
+int op_current_unit_type(void)
+{
+    return *(int *)CURRENT_UNIT_TYPE;
+}
+
 int op_ability_bought(int gear)
 {
     BYTE *players = *(BYTE **)(PLAYERS + 4);
@@ -447,9 +456,12 @@ static int ability_has_key(BYTE *unit, int index)
     return 0;
 }
 
-/* Hold ground, Guard and Patrol, in slots 9-11 for workers and other units alike. */
+/* Hold ground, Guard and Patrol, in slots 9-11 for workers and other units alike, and the
+ * attack-move key on Force attack (slot 8) as a hint: held while ordering a move, it attacks on
+ * the way, as the button's cursor does. */
 static void order_labels(char labels[][32])
 {
+    key_label(KEY_ATTACK_MOVE, labels[ORDER_SLOT_ATTACK], 32);
     for (int i = 0; i < ORDER_SLOTS_WITH_KEYS; i++)
         key_label(KEY_HOLD_GROUND + i, labels[ORDER_SLOT_HOLD_GROUND + i], 32);
 }
@@ -509,6 +521,11 @@ static void panel_labels(char labels[][32])
                 key_label(KEY_FIRST_ABILITY + i, labels[i], 32);
                 keys |= 1 << i;
             }
+        /* The Slavemaster's first place is the Dark Banner, whatever abilities it has. */
+        if (*(int *)CURRENT_UNIT_TYPE == UNIT_SLAVEMASTER) {
+            key_label(KEY_FIRST_ABILITY, labels[0], 32);
+            keys |= 1;
+        }
         /* Logged when the unit type or its keyed places change (an ability bought). */
         if (logged_type != *(int *)CURRENT_UNIT_TYPE || logged_keys != keys) {
             logged_type = *(int *)CURRENT_UNIT_TYPE;

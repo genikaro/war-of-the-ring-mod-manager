@@ -61,3 +61,14 @@ BYTE *op_live_screen(int screen);
 int op_selection_kind(void);
 /* The local player has bought this BattleGear id (unknown counts as bought). */
 int op_ability_bought(int gear);
+/* Units.lqr id of the unit type whose abilities the console shows (0xB506D4). */
+int op_current_unit_type(void);
+/* The Goblin Slavemaster's first ability place is not an ability: 0x49D343, which both the
+ * button and USE_BATTLE_GEAR_1 call, starts placing a War Post there, the Dark Banner
+ * (Buildings.lqr 1, its name GameConsole 3000). */
+#define UNIT_SLAVEMASTER 50
+#define WAR_POST_TITLE 3000
+/* Force attack (slot 8, its title GameConsole 8100) has no key; the key held for attack-move
+ * (FORCEATTACKMOVE_MODIFIER) is shown on it as a hint. */
+#define KEY_ATTACK_MOVE 106
+#define FORCE_ATTACK_TITLE 8100

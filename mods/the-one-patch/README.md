@@ -101,8 +101,11 @@ use, so it follows a change in the editor.
 its key drawn over the icon (units, heroes, research at every level, upgrade, demolish, eject),
 as do the idle worker and Fate powers buttons. With a hero or other unit selected, its ability
 buttons show the ability keys, and an ability's tooltip title ends with its key too; a passive
-ability shows its key only until it is learned, since the key learns it. Units' and workers'
-orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show their keys too.
+ability shows its key only until it is learned, since the key learns it. The Goblin
+Slavemaster's Dark Banner (War Post) shows the first ability key, which places it. Units' and
+workers' orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show their keys
+too. Attack has no key of its own in the game, so its button shows the key you hold while
+ordering a move to attack on the way (`A`), as a hint.
 **Keys on buttons** on the mod's page turns the letters off. Grid keys are planned in
 [HOTKEYS.md](HOTKEYS.md).
 
@@ -295,8 +298,13 @@ there: a unit or research by `src/hotkey_buttons.h`, or upgrade, demolish and ej
 unit or a mixed group is selected (3 or 4), slots 0-3 are its abilities and get the keys
 `USE_BATTLE_GEAR_1`-`4`, except passive ones already learned (by the unit's own abilities, the
 player's bought set and the spells' `UsageType`), and an ability's tooltip title the key of its
-place (`src/hotkey_abilities.h`). Units and workers (2) get Hold ground, Guard and Patrol in slots
-9-11, and workers Harvest in slot 7 and the build page in the console's middle (buttons
+place (`src/hotkey_abilities.h`). The Goblin Slavemaster's (Units 50) slot 0 always gets
+`USE_BATTLE_GEAR_1`, and so does its tooltip title (GameConsole 3000): `0x49D343`, which the
+button and the key both call, starts placing a War Post (building 1, `0x4AFB39`) there. Units
+and workers (2) get Hold ground, Guard and Patrol in slots 9-11 and, as a hint, the attack-move
+key (`FORCEATTACKMOVE_MODIFIER`) on Force attack in slot 8, which no key presses (its tooltip
+title, GameConsole 8100, gets it too), and workers Harvest in slot 7 and the build page in the
+console's middle (buttons
 `0x68`-`0x76`, from the side's build list at `0xBC1468`). Otherwise the buttons get their font
 back, with no text, so other panels that reuse them show no letters. See
 [HOTKEYS.md](HOTKEYS.md).

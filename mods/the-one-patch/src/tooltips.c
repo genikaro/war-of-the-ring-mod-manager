@@ -46,6 +46,10 @@ static const DWORD title_sites[] = {
 static int title_slot(int text)
 {
     int kind = op_selection_kind();
+    if (text == FORCE_ATTACK_TITLE)
+        return KEY_ATTACK_MOVE;
+    if ((kind == 3 || kind == 4) && text == WAR_POST_TITLE && op_current_unit_type() == UNIT_SLAVEMASTER)
+        return KEY_FIRST_ABILITY;
     if (kind == 3 || kind == 4)
         for (int i = 0; i < ABILITY_TITLE_COUNT; i++)
             if (ability_titles[i].text == text) {
