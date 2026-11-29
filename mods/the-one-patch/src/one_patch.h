@@ -50,6 +50,7 @@ void op_hotkeys_install(void);
 void op_tooltips_install(void);
 void op_key_letters_install(void);
 void op_orders_install(void);
+void op_terrain_install(void);
 /* A screen's instance by Screens table index, while it exists. */
 BYTE *op_live_screen(int screen);
 /* What is selected (0x4B9C1A): 1 one of the buildings, 2 only workers, 3 one other unit, 4 a mixed

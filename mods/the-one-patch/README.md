@@ -42,6 +42,12 @@ runes, the top row's above the ring, and neither reached the ring's ends. This h
 the patch too, at any resolution. Menus now draw their effects at 45°, and on a wide screen
 they stay inside the 4:3 area like the rest of the interface.
 
+**The ground is there from the first frame.** The game works out which patches of ground are
+in view only when the camera moves, with whatever view was set at that moment. At the start of
+a game that was the 4:3 view from before the console was shown, so the sides of a wide screen
+had no ground, and sometimes the loading screen's view, so there was no ground at all, until
+the camera moved. The patch works it out again whenever the view itself changes.
+
 **Orders are carried out at once in single player.** The game sends your orders as a turn
 every 200 ms and carries a turn out two turns after it was sent, even with no other player to
 wait for: every move, attack, unit trained or research started happened 0.4-0.6 s after the
@@ -98,8 +104,8 @@ game saves a profile's keys. It lists the keys that differ from the game's, by t
 [HOTKEYS.md](HOTKEYS.md). Delete it to let each profile keep its own keys again.
 
 `TheOnePatch.log` is written next to the DLL on every start: the settings, the resolution, the
-camera's field of view, how many patch sites were applied, and when keys were set from
-`Hotkeys.ini`.
+camera's field of view, how many patch sites were applied, when keys were set from
+`Hotkeys.ini`, and the first few times the ground in view was worked out again for a new view.
 
 ## Checked
 
@@ -119,7 +125,8 @@ and `E` gone once learned).
 
 Responsive orders, at 1920×1080 on 2026-11-29: a skirmish, where orders are carried out at once
 and the game starts and plays as before. The cooldown sweeps over Grishnakh's abilities, on
-their own buttons, the same day.
+their own buttons, the same day. The ground at the start of a game, the same day: it reaches
+the screen's edges at once.
 
 ## Known issues and next steps
 
@@ -197,6 +204,15 @@ frees the console, and 0.3.0 read the freed memory and could crash on the game's
 
 Left to the game's own math, which is right for a full screen: the 3D world and what is drawn
 in it (selection circles, the selection box). Health bars have not been looked at yet.
+
+**Terrain** (`src/terrain.c`). The terrain's list of visible patches is made by walking its
+quadtree against the culling frustum (`0x641E9B`, from `0x6353B4`), and remade only when the
+camera says it moved. The render rebuilds the camera's projection and view every frame
+(`0x556C3B`, `0x556BB8`), so a new field of view shows at once but the list keeps the old one.
+
+| Address | What it is | Patch |
+| --- | --- | --- |
+| `0x556E11` calls at `0x40602A`, `0x406A62` | At the start of a battlefield frame: has the camera (`0xB51100`) been placed (`+2`) or moved (`+0x28`)? If so the list is remade with the frustum set now, the previous render's | Also yes when the view and projection (`0x74FC00`…`0x74FC47`) differ from those the list was last made with, while the camera is placed on a loaded map (`0xB6BC30`) |
 
 **Interface effects** (`src/effects.c`). Sprite effects placed by screens (effect widgets,
 vtable `0x727500`; the pool at `0xBF7900`, drawn by `0x648594`) live in a small 3D space: the

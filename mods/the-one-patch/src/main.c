@@ -139,6 +139,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     op_tooltips_install();
     op_key_letters_install();
     op_orders_install();
+    op_terrain_install();
     op_log("ready");
     return TRUE;
 }

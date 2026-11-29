@@ -17,6 +17,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 - On a wide screen, an ability's cooldown sweep covers its own button again, instead of being
   drawn a third wider and off to the side.
+- When a game starts, the ground is drawn to the screen's edges at once. It used to be missing
+  outside the 4:3 area of a wide screen, and sometimes everywhere, until the camera moved.
 
 ## [0.7.0] - 2026-11-28
 
