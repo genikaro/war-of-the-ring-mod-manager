@@ -25,7 +25,8 @@ Follow these on every change.
 4. **The One Patch's changes in `mods/the-one-patch/CHANGELOG.md`.** Every change to the mod
    (its code, `mod.json`, `hotkeys.json`, `TheOnePatch.ini`) gets a line under
    `## [Unreleased]`. A release moves those lines under `## [x.y.z] - YYYY-MM-DD`, the same
-   version as `version` in its `mod.json`.
+   version as `version` in its `mod.json` and in the first line of its log (`op_log` in
+   `src/main.c`).
 
 Changelog lines say what changed for the player, grouped under **Added**, **Changed** and
 **Fixed**; the technical detail belongs in the commit message.
