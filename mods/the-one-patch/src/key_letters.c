@@ -26,6 +26,9 @@
  *   as a hint. With only workers selected, the
  *   console's middle shows the build page: button 0x68 + i places entry i + 1 of the side's list
  *   at BUILD_LISTS, whose building's BUILD_* key hotkey_buttons.h gives.
+ * - With nothing selected and the Fate powers panel open (selection kind 5), slots 0-4 are the
+ *   side's Fate powers in a fixed order (0x4A4C74 fills them, 0x49D208 casts them), each with
+ *   its FATE_* key. A slot is filled only when the player has that power.
  *
  * Each frame, each slot with a key for what is selected shows it. Otherwise the slots get their
  * own font back (-1) with no text and no laid-out glyphs (W_GLYPHS, which are drawn even with no
@@ -81,6 +84,8 @@
 #define TECHNIQUE_RECORDS 0x750F78 /* Techniques.lqr records, 0xD0 bytes each */
 #define TECHNIQUE_RECORD_SIZE 0xD0
 #define TECHNIQUE_NEXT_LEVEL 0x10
+#define FATE_POWERS 0xB73FD8     /* +1 a byte, 0 when there are none; +4 a bit set per player (12 bytes), its bits at +8 */
+#define FATE_SLOTS 5
 
 /* Hotkey slots (hotkey_names.h). */
 #define KEY_NONE 255
@@ -495,6 +500,46 @@ static void worker_labels(char labels[][32])
     }
 }
 
+/* The Fate powers panel's slots 0-4 for each side: the power (GlobalSpells.lqr id) and its key,
+ * whose callback casts the same id (0x467B37-0x467CA8). */
+static const struct {
+    unsigned char power, key;
+} fate_slots[2][FATE_SLOTS] = {
+    /* Light: FATE_BLIND, FATE_BRAMBLES, FATE_HEROIC_LEGACY, FATE_BLESSED_WIND, FATE_SUMMON_ENT */
+    {{4, 71}, {6, 82}, {5, 86}, {3, 103}, {1, 59}},
+    /* Dark: FATE_SUMMON_BOG, FATE_MURDER_OF_CROWS, FATE_VILE_SURGE, FATE_SUMMON_OBELISK, FATE_SUMMON_BALROG */
+    {{7, 160}, {8, 162}, {2, 163}, {9, 164}, {0, 161}},
+};
+
+/* The local player has this Fate power, as 0x54509E reads it; the panel shows only those. */
+static int has_fate_power(int power)
+{
+    const BYTE *powers = (const BYTE *)FATE_POWERS;
+    int player = *(int *)LOCAL_PLAYER;
+    if (!powers[1] || player < 0 || player >= 16)
+        return 0;
+    const DWORD *bits = *(const DWORD **)(powers + 4 + player * 12 + 8);
+    return bits && ((bits[power >> 5] >> (power & 31)) & 1);
+}
+
+/* The Fate powers panel: slots 0-4 for the console's side. */
+static void fate_labels(char labels[][32])
+{
+    static int logged_side;
+    int side = *(int *)(*(BYTE **)CONSOLE + CONSOLE_SIDE);
+    if (side != 1 && side != 2)
+        return;
+    for (int i = 0; i < FATE_SLOTS; i++)
+        if (has_fate_power(fate_slots[side - 1][i].power))
+            key_label(fate_slots[side - 1][i].key, labels[i], 32);
+    if (logged_side != side) {
+        logged_side = side;
+        op_log("key letters: %s Fate powers: %s %s %s %s %s", side == 1 ? "Light" : "Dark",
+               labels[0][0] ? labels[0] : "-", labels[1][0] ? labels[1] : "-", labels[2][0] ? labels[2] : "-",
+               labels[3][0] ? labels[3] : "-", labels[4][0] ? labels[4] : "-");
+    }
+}
+
 /* Each button's label for what is selected; all empty when nothing has keys. */
 static void panel_labels(char labels[][32])
 {
@@ -533,6 +578,9 @@ static void panel_labels(char labels[][32])
             op_log("key letters: unit type %d, abilities: %s %s %s %s", logged_type, labels[0][0] ? labels[0] : "-",
                    labels[1][0] ? labels[1] : "-", labels[2][0] ? labels[2] : "-", labels[3][0] ? labels[3] : "-");
         }
+        break;
+    case 5: /* nothing selected, the Fate powers panel open */
+        fate_labels(labels);
         break;
     }
 }

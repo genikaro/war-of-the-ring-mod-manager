@@ -96,8 +96,8 @@ change made in the game's own key screen is written back to `Hotkeys.ini`.
 
 **Tooltips say which key presses the button.** The title of a button's tooltip ends with its
 key, for example «Гондорский мечник (F1)» or «Патрулирование (T)»: units to train or summon,
-research at every level, the order buttons and the workers' build menus. The key is the one in
-use, so it follows a change in the editor.
+research at every level, the order buttons, the workers' build menus and the Fate powers. The
+key is the one in use, so it follows a change in the editor.
 
 **Buttons show their key.** With one of your buildings selected, each button on its panel has
 its key drawn over the icon (units, heroes, research at every level, upgrade, demolish, eject),
@@ -107,7 +107,8 @@ ability shows its key only until it is learned, since the key learns it. The Gob
 Slavemaster's Dark Banner (War Post) shows the first ability key, which places it. Units' and
 workers' orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show their keys
 too. Attack has no key of its own in the game, so its button shows the key you hold while
-ordering a move to attack on the way (`A`), as a hint.
+ordering a move to attack on the way (`A`), as a hint. On the Fate powers panel, each power
+shows its key (`Q W E R`, and `A` for the Ent or the Balrog, unless changed).
 **Keys on buttons** on the mod's page turns the letters off. Grid keys are planned in
 [HOTKEYS.md](HOTKEYS.md).
 

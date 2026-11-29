@@ -5,7 +5,8 @@ the mod manager, `Hotkeys.ini`, and the DLL that applies it. **Phase 2 is mostly
 tooltips show the key after the name (0.5.0, checked in game); letters on the building panels'
 buttons and on ability buttons (0.6.0) are checked in game; keys in ability tooltips are built
 but not checked on their own; letters on unit and worker orders and on the worker build page
-(0.7.0) are checked on the Light side. Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
+(0.7.0) are checked on the Light side. Letters and tooltip keys on the Fate powers are built but
+not checked in game. Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
 facts are from the same install's `Database\Hotkeys.lqr`.
 
 The game's hotkeys have three problems:
@@ -263,7 +264,8 @@ The main reverse-engineering work.
   the game's font may not have.
 - **A letter on** each button that has a key: the 12 action slots, the hero ability buttons,
   the Fate powers button and the idle worker button (built, `src/key_letters.c`, for building
-  panels, abilities, orders, the worker build page and those two buttons). Hero portraits could
+  panels, abilities, orders, the worker build page, the Fate powers and those two buttons).
+  Hero portraits could
   show `F5`-`F9`. **Keys on
   buttons** on the mod's page turns the letters off (`[Interface] KeysOnButtons`).
 - **Which button has which key**: by what the button trains or researches (below). The few
@@ -423,6 +425,19 @@ showing `W` and `E` until learned).
   held the worker itself first (`{1, unit 39}`, the portrait), then the buildings, with one
   `{0, 0}` gap; a building whose key is unbound (Elven Sanctuary in a profile that gave `E` to
   ability 3) shows no letter.
+- **The Fate powers panel.** With nothing selected and the panel open (selection kind 5: no unit,
+  no building, console `+0x438` set), the panel fill `0x4A4C74` puts the side's powers in slots
+  0-4 in a fixed order, and its click handler `0x49D208` casts them by slot: Light Blind,
+  Brambles, Heroic Legacy, Blessed Wind, Ent (`GlobalSpells` 4, 6, 5, 3, 1); Dark Bog, Murder of
+  Crows, Vile Surge, Obelisk, Balrog (7, 8, 2, 9, 0). Each `FATE_*` key's callback
+  (`0x467B37`-`0x467CA8`) casts the same id through `0x4B049F` (`esi` = `0xB520F0`). A slot is
+  filled only when the player has the power: `0x54509E` (`ecx` = `0xB73FD8`, `eax` = player, the
+  power on the stack) checks the byte at `+1`, then the bit of a bit set per player at
+  `+4 + player × 12`, its bits at `+8`; `0x544DB1` (can it be cast now) only greys the button.
+  The hover code (`0x4A7DA9`) opens the tooltip `0x4AB15B` (`GlobalSpells` records at
+  `[0x751108]`, `0x80` bytes; the title's text record at `+0x2C`), whose title is set at
+  `0x4AB1A0`; the titles are the powers' names, GameConsole 9000-9040 (Light) and 9500-9540
+  (Dark).
 - **Unit and research keys.** `src/hotkey_buttons.h` maps 34 units and 38 research chains to
   their keys, from the key callbacks. The Citadel's worker key (`0x467780`) picks the worker by
   race (units `0x25`-`0x27`); the Dark side's slave is Goblin Hovel's key.
@@ -431,11 +446,12 @@ showing `W` and `E` until learned).
   `0x46C400`. The registration code is not one pattern: the first key of a function often has a
   `mov` between the callback and the slot id, so a byte scan misses it; follow the instructions.
 
-`src/hotkey_titles.h` maps 134 title ids to hotkey slots: every key whose callback trains,
+`src/hotkey_titles.h` maps 144 title ids to hotkey slots: every key whose callback trains,
 summons or researches (each level of a research chain, which share a key), the order buttons,
-and the workers' build menus by building name. After a title is set the patch appends the
-live table's key and keeps the id, so the game skips the title while the same thing stays
-under the pointer.
+the workers' build menus by building name, and the Fate powers (added on 2026-11-29; the first
+version was made from units, research and buildings only and missed them). After a title is
+set the patch appends the live table's key and keeps the id, so the game skips the title while
+the same thing stays under the pointer.
 
 **Testing it needs someone at the game, on the main screen.** The game never reads its
 `Fullscreen` setting (the setting object at `0x80F504` is only made and destroyed), so it
@@ -529,6 +545,9 @@ as the other patches do.
 | `0x5B6E06` | Set a widget's font (`esi` = widget, `ebx` = Fonts id or -1) and lay its text out again |
 | `0x516F09` | Queue a command (`0xB5070C`, id, kind 1 train / 2 research / 3 upgrade, building) |
 | `0x40771D` | The call in the frame function that `src/key_letters.c` hooks |
+| `0x4A4C74`, `0x49D208` | Fill the Fate powers panel (slots 0-4 by side); cast the power of a clicked slot |
+| `0xB73FD8`, `0x54509E`, `0x544DB1`, `0x4B049F` | The Fate powers; does the player have a power; can it be cast now; cast it (`esi` = `0xB520F0`) |
+| `0x4A7DA9`, `0x4AB15B`, `0x751108` | The Fate powers' hover code; their tooltip's fill; the `GlobalSpells` records (`0x80` bytes) |
 
 To list the table again, from the Reforged repository's `tools`:
 `python lqr.py list Hotkeys` (with `REFORGED_INSTALL` pointing at the game).

@@ -29,6 +29,9 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
   outside the 4:3 area of a wide screen, and sometimes everywhere, until the camera moved.
 - The Goblin Slavemaster's Dark Banner button shows its key (the first ability key, which
   places it), and so does the title of its tooltip.
+- The Fate powers show their keys too: each power's button on the Fate powers panel has its key
+  drawn over the icon, and its tooltip's title ends with it, for example «Слепота (Q)», on both
+  sides.
 
 ### Changed
 

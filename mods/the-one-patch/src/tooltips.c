@@ -8,7 +8,8 @@
  * leaves the text in the widget's own string at +0x1D8 (UTF-16; capacity, buffer, length).
  *
  * After each title is set, the patch looks its text id up in hotkey_titles (the name of a unit
- * a key trains or summons, or of a technique a key researches) and, when that key is bound in
+ * a key trains or summons, of a technique a key researches, or of a Fate power a key casts,
+ * whose tooltip's title is set at 0x4AB1A0) and, when that key is bound in
  * the live table, sets the title again with the key appended. Keeping the widget's text id
  * (+0x184) makes the game skip the title while the same thing stays under the pointer.
  *

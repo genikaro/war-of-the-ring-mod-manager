@@ -133,8 +133,8 @@
       "default": 1,
       "label": { "en": "Keys on buttons", "ru": "Клавиши на кнопках" },
       "hint": {
-        "en": "Each button shows its key over its icon: buildings' panels, orders, the build menu, and abilities (passive ones until learned).",
-        "ru": "На каждой кнопке поверх значка видна её клавиша: панели зданий, приказы, строительство и способности (пассивные, пока не изучены)."
+        "en": "Each button shows its key over its icon: buildings' panels, orders, the build menu, abilities (passive ones until learned) and Fate powers.",
+        "ru": "На каждой кнопке поверх значка видна её клавиша: панели зданий, приказы, строительство, способности (пассивные, пока не изучены) и волшебство."
       }
     }
   ]

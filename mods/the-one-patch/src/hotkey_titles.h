@@ -1,7 +1,9 @@
 /* Tooltip title text ids (GameConsole) and the hotkey slot of the button they describe: keys that
- * train, summon or research (every level of a chain), give an order, or build (worker menus).
- * Made once from the game's database (Units, Techniques, Buildings -> InterfaceTextIDs) and a scan
- * of the key registrations in Rings.exe 1.01.0011 (0x468D80-0x46C800); see HOTKEYS.md. */
+ * train, summon or research (every level of a chain), give an order, build (worker menus) or cast
+ * a Fate power (9000-9040 Light, 9500-9540 Dark).
+ * Made once from the game's database (Units, Techniques, Buildings, GlobalSpells ->
+ * InterfaceTextIDs) and a scan of the key registrations in Rings.exe 1.01.0011
+ * (0x468D80-0x46C800); see HOTKEYS.md. */
 #pragma once
 
 static const struct {
@@ -25,6 +27,7 @@ static const struct {
     {5880, 194}, {5890, 157}, {5900, 159}, {5910, 134}, {6000, 140}, {6010, 140}, {6020, 140},
     {6030, 141}, {6040, 141}, {6050, 141}, {6060, 143}, {6070, 142}, {6080, 145}, {6090, 144},
     {6100, 148}, {7300, 143}, {8102, 95}, {8104, 93}, {8112, 92}, {8114, 91}, {8116, 106},
-    {8118, 156}, {8126, 102}, {8132, 138}, {8422, 107},
+    {8118, 156}, {8126, 102}, {8132, 138}, {8422, 107}, {9000, 59}, {9010, 103}, {9020, 71},
+    {9030, 86}, {9040, 82}, {9500, 161}, {9510, 160}, {9520, 162}, {9530, 164}, {9540, 163},
 };
 #define HOTKEY_TITLE_COUNT ((int)(sizeof hotkey_titles / sizeof hotkey_titles[0]))

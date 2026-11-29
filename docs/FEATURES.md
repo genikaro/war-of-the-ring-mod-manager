@@ -4,6 +4,39 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Keys on the Fate powers (The One Patch)
+
+**Status: In progress.** Built; not checked in game yet.
+
+**Goal.** The Fate powers panel (opened with `` ` `` or its button) was left out of phase 2 of
+[HOTKEYS.md](../mods/the-one-patch/HOTKEYS.md): its buttons show no letter and their tooltips'
+titles no key, although each power has one (`Q W E R`, and `A` for the Ent or the Balrog). Show
+them, as on every other panel.
+
+**Why they were missing.** The panel uses action slots 0-4, but only when nothing is selected
+(selection kind 5, `0x4B9C1A`), which the letters skipped; and the title table
+(`src/hotkey_titles.h`) was made from units, research and buildings, not from `GlobalSpells`.
+
+**Design.** Found in `Rings.exe`:
+
+- The panel fill (`0x4A4C74`) and its click handler (`0x49D208`) put the powers in slots 0-4 by
+  the console's side: Light Blind, Brambles, Heroic Legacy, Blessed Wind, Ent (`GlobalSpells` 4,
+  6, 5, 3, 1); Dark Bog, Murder of Crows, Vile Surge, Obelisk, Balrog (7, 8, 2, 9, 0). A slot is
+  filled only when the player has that power (`0x54509E`: a bit set per player at `0xB73FD8`),
+  and each power's key casts the same id (callbacks `0x467B37`-`0x467CA8`).
+- `src/key_letters.c`: with selection kind 5, each of slots 0-4 whose power the player has gets
+  its power's key (`FATE_*`).
+- The tooltip (`0x4AB15B`, from the hover code at `0x4A7DA9`) sets its title at `0x4AB1A0`,
+  which the patch already hooks; the titles' ids are the powers' names, GameConsole 9000-9040
+  and 9500-9540. `src/hotkey_titles.h` gets those ten.
+
+**Files.** `mods/the-one-patch/src/key_letters.c`, `src/hotkey_titles.h`; the mod's
+`HOTKEYS.md`, `README.md` and `CHANGELOG.md`.
+
+**Checks.** In game, on each side: open the Fate powers panel; each power shows its key, the
+tooltip's title ends with it (for example «Слепота (Q)»), a changed key shows the new one, and
+a power the player does not have shows no letter. The other panels' letters are unchanged.
+
 ## Dimming behind every in-game menu (The One Patch)
 
 **Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29 at 1920 ×
