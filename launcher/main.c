@@ -237,20 +237,26 @@ static void settings_defaults(void)
 {
     const Mod *mod = &app.mods[app.page];
     for (int o = 0; o < mod->option_count; o++) {
-        app.value_a[o] = mod->options[o].type == OPTION_TOGGLE ? mod->options[o].fallback != 0 : 0;
+        const ModOption *option = &mod->options[o];
+        app.value_a[o] = option->type == OPTION_TOGGLE   ? option->fallback != 0
+                         : option->type == OPTION_CHOICE ? option->fallback
+                                                         : 0;
         app.value_b[o] = 0;
         save_option(o);
     }
 }
 
-/* ---- Dropdown lists: the resolution and the key editor's preset ---------------------------- */
+/* ---- Dropdown lists: a resolution, a choice and the key editor's preset -------------------- */
 
 /* The list opens with the current entry highlighted, in the middle of the rows shown. */
 static void open_drop(int id, int param)
 {
     app.drop_id = id;
     app.drop_param = param;
-    app.drop_count = id == ID_CHOICE ? app.mode_count : app.hk_preset_count;
+    const ModOption *option = id == ID_CHOICE ? &app.mods[app.page].options[param] : NULL;
+    app.drop_count = !option                          ? app.hk_preset_count
+                     : option->type == OPTION_CHOICE ? option->choice_count
+                                                     : app.mode_count;
     app.drop_hot = ui_drop_current();
     app.drop_scroll = app.drop_hot - DROP_ROWS / 2;
 }
@@ -260,8 +266,13 @@ static void drop_pick(int i)
     if (i < 0 || i >= app.drop_count)
         return;
     if (app.drop_id == ID_CHOICE) {
-        app.value_a[app.drop_param] = app.mode_w[i];
-        app.value_b[app.drop_param] = app.mode_h[i];
+        const ModOption *option = &app.mods[app.page].options[app.drop_param];
+        if (option->type == OPTION_CHOICE) {
+            app.value_a[app.drop_param] = option->choice_value[i];
+        } else {
+            app.value_a[app.drop_param] = app.mode_w[i];
+            app.value_b[app.drop_param] = app.mode_h[i];
+        }
         save_option(app.drop_param);
     } else if (app.drop_id == ID_HK_PRESET) {
         app.hk_preset = i;

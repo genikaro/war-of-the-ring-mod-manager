@@ -17,7 +17,8 @@
 
 #define LANGS 2                 /* 0 = English, 1 = Russian */
 #define MAX_MODS WOTR_MAX_MODS
-#define MAX_OPTIONS 8
+#define MAX_OPTIONS 16
+#define MAX_CHOICES 6         /* the entries of a choice option */
 #define MAX_FEATURES 10
 #define MAX_INSTALLS 8
 #define MAX_MODES 40
@@ -84,13 +85,15 @@ int json_wstr(const Json *value, WCHAR *out, int cap);
 
 /* ---- Mods (mods.c) ---------------------------------------------------------------------- */
 
-typedef enum { OPTION_TOGGLE, OPTION_RESOLUTION, OPTION_HOTKEYS } OptionType;
+typedef enum { OPTION_TOGGLE, OPTION_RESOLUTION, OPTION_HOTKEYS, OPTION_CHOICE } OptionType;
 
 typedef struct {
     OptionType type;
     WCHAR section[48], key[48], key2[48];       /* key2: the height key of a resolution */
     WCHAR file[64];                             /* hotkeys: the mod's hotkeys.json */
-    int fallback;                               /* a toggle's default */
+    int fallback;                               /* a toggle's or a choice's default */
+    int choice_count, choice_value[MAX_CHOICES];  /* a choice's entries: the value written, */
+    WCHAR choice_label[MAX_CHOICES][LANGS][64];   /* and what the list shows */
     WCHAR label[LANGS][96], hint[LANGS][240];
     WCHAR group[LANGS][48];                     /* the heading it is shown under, "" for the default */
 } ModOption;
@@ -111,6 +114,7 @@ typedef struct {
 int mods_scan(const WCHAR *mods_dir, Mod *mods, int max);
 void option_read(const Mod *mod, const ModOption *option, int *a, int *b);
 void option_write(const Mod *mod, const ModOption *option, int a, int b);
+int option_choice(const ModOption *option, int value);     /* the entry with this value, or -1 */
 
 /* ---- Hotkeys: the key editor's data (hotkeys.c) ---------------------------------------- */
 
@@ -241,8 +245,8 @@ typedef struct {
     RECT hk_list;
 
     /* The open dropdown list, over everything: the box it belongs to (ID_CHOICE with its option,
-     * or ID_HK_PRESET), or ID_NONE when no list is open. drop_hot is the highlighted entry,
-     * drop_scroll the first one shown. */
+     * a resolution or a choice, or ID_HK_PRESET), or ID_NONE when no list is open. drop_hot is
+     * the highlighted entry, drop_scroll the first one shown. */
     int drop_id, drop_param, drop_hot, drop_scroll, drop_count;
     RECT drop_list;
 } App;

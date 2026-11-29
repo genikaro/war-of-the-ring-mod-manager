@@ -6,6 +6,11 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Added
 
+- Health bars settings, in a panel of their own on the mod's page: when the bars show (when
+  selected, as before; when damaged; always), where (under units and buildings, as before, or
+  above them), their color (by health, as before, or the owner's player color), and **Fit the
+  bar to the building**, which makes a tent's bar shorter than a fortress's.
+
 - Responsive orders: in single player, orders are carried out at the next turn, within 0.2 s,
   instead of 0.4-0.6 s after they are given. **Responsive orders** on the mod's page turns it
   off. Multiplayer games and replays are not changed.
@@ -15,8 +20,13 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 - The mod's page in the mod manager (0.2.0): its settings grouped under Display and Controls,
   and a list of what the mod does, in English and Russian (`mod.json`).
 
+### Changed
+
+- The health bars key (`\`) shows and hides the buildings' bars too, not only the units'.
+
 ### Fixed
 
+- On a wide screen, health bars keep their 4:3 size instead of being drawn a third wider.
 - The dimming behind the in-game Load and Save menus covers the whole screen, as it does behind
   the Esc menu, instead of only the 4:3 area in the middle.
 - A crash of the original game in missions (seen in Siege of the Iron Hills), when a unit's

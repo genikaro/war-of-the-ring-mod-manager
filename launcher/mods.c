@@ -7,6 +7,8 @@
  *   options                       the settings on the mod's page, each one of:
  *     {"type": "toggle", "section", "key", "default", "label", "hint"}
  *     {"type": "resolution", "section", "width", "height", "label", "hint"}   0 x 0 = desktop
+ *     {"type": "choice", "section", "key", "default", "choices", "label", "hint"}
+ *         choices: [{"value": 0, "label": ...}, ...], a dropdown; the value picked is written
  *     {"type": "hotkeys", "keys", "label", "hint"}   keys: the mod's hotkeys.json (hotkeys.c)
  *     each with an optional "group": the heading it goes under, shared by the options after it
  *   features                      what the mod does, on its page: [{"title", "text"}, ...]
@@ -53,6 +55,21 @@ static void read_options(Mod *mod, const Json *list)
             if (!json_wstr(json_get(item, "key"), o->key, 48))
                 continue;
             o->fallback = json_int(json_get(item, "default"), 0);
+        } else if (str_same_i(type, L"choice")) {
+            o->type = OPTION_CHOICE;
+            if (!json_wstr(json_get(item, "key"), o->key, 48))
+                continue;
+            o->fallback = json_int(json_get(item, "default"), 0);
+            const Json *list = json_get(item, "choices");
+            o->choice_count = 0;
+            for (const Json *c = list && list->type == JSON_ARRAY ? list->child : NULL;
+                 c && o->choice_count < MAX_CHOICES; c = c->next) {
+                int n = o->choice_count++;
+                o->choice_value[n] = json_int(json_get(c, "value"), n);
+                local_text(json_get(c, "label"), o->choice_label[n][0], o->choice_label[n][1], 64);
+            }
+            if (!o->choice_count)
+                continue;
         } else if (str_same_i(type, L"resolution")) {
             o->type = OPTION_RESOLUTION;
             if (!json_wstr(json_get(item, "width"), o->key, 48) ||
@@ -148,6 +165,11 @@ void option_read(const Mod *mod, const ModOption *option, int *a, int *b)
     } else if (option->type == OPTION_TOGGLE) {
         *a = GetPrivateProfileIntW(option->section, option->key, option->fallback, mod->ini) ? 1 : 0;
         *b = 0;
+    } else if (option->type == OPTION_CHOICE) {
+        *a = (int)GetPrivateProfileIntW(option->section, option->key, option->fallback, mod->ini);
+        if (option_choice(option, *a) < 0)
+            *a = option->fallback;      /* a value the list does not have shows the default */
+        *b = 0;
     } else {
         *a = GetPrivateProfileIntW(option->section, option->key, 0, mod->ini);
         *b = GetPrivateProfileIntW(option->section, option->key2, 0, mod->ini);
@@ -159,6 +181,14 @@ static void write_int(const WCHAR *section, const WCHAR *key, int value, const W
     WCHAR text[16];
     wsprintfW(text, L"%d", value);
     WritePrivateProfileStringW(section, key, text, ini);
+}
+
+int option_choice(const ModOption *option, int value)
+{
+    for (int i = 0; i < option->choice_count; i++)
+        if (option->choice_value[i] == value)
+            return i;
+    return -1;
 }
 
 void option_write(const Mod *mod, const ModOption *option, int a, int b)

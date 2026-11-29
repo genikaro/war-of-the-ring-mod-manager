@@ -108,6 +108,12 @@ static void read_config(void)
     op_config.responsive_orders = GetPrivateProfileIntA("Game", "ResponsiveOrders", 1, ini_path);
     op_config.log_orders = GetPrivateProfileIntA("Debug", "LogOrders", 0, ini_path);
     op_config.fast_loading = GetPrivateProfileIntA("Game", "FastLoading", 1, ini_path);
+    op_config.health_show = GetPrivateProfileIntA("HealthBars", "Show", 0, ini_path);
+    op_config.health_place = GetPrivateProfileIntA("HealthBars", "Place", 0, ini_path);
+    op_config.health_colors = GetPrivateProfileIntA("HealthBars", "Colors", 0, ini_path);
+    op_config.health_scale = GetPrivateProfileIntA("HealthBars", "Scale", 0, ini_path);
+    op_config.log_health_bars = GetPrivateProfileIntA("Debug", "LogHealthBars", 0, ini_path);
+    op_config.live_health_bars = GetPrivateProfileIntA("Debug", "LiveHealthBars", 0, ini_path);
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
@@ -144,6 +150,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     op_terrain_install();
     op_crashes_install();
     op_loading_install();
+    op_health_bars_install();
     op_log("ready");
     return TRUE;
 }

@@ -112,6 +112,17 @@ shows its key (`Q W E R`, and `A` for the Ent or the Balrog, unless changed).
 **Keys on buttons** on the mod's page turns the letters off. Grid keys are planned in
 [HOTKEYS.md](HOTKEYS.md).
 
+**Health bars your way.** The game shows a unit's or building's health bar only while it is
+selected or under the pointer (your own units only under the pointer), and every bar while the
+health bars key (`\`) is on. The mod's page has a Health bars panel: **When to show**
+(*When selected*, the game's way; *When damaged*, also on everything hurt; *Always*, the key
+turned on at the start), **Where** (*Under*, the game's way, or *Above*), **Color** (*By
+health*, green, yellow and red, or *Player color*; poisoned units stay purple and burning
+buildings orange) and **Fit the bar to the building** (a building's bar about as wide as the
+building on the screen, so a tent's is short and a fortress's long, and bars shrink as the
+camera zooms out). The key now covers buildings too, and on a wide screen bars keep the size
+they have at 4:3.
+
 ## Settings
 
 `TheOnePatch.ini`, next to the DLL. The mod's page in the mod manager edits all but the
@@ -126,6 +137,12 @@ shows its key (`Q W E R`, and `A` for the Ent or the Balrog, unless changed).
 | `[Interface] KeysOnButtons` | `1` | `1` draws each button's key over its icon (**Keys on buttons** on the mod's page); `0` draws none. |
 | `[Game] ResponsiveOrders` | `1` | `1` carries out single player orders at the next turn (**Responsive orders** on the mod's page); `0` keeps the game's two turns of delay. |
 | `[Game] FastLoading` | `1` | `1` lets the loading screen's flames keep up with the load and reads files whole that the game reads a few bytes at a time; `0` keeps the game's own loading. The log gives the load times either way, for comparing. Not on the mod's page. |
+| `[HealthBars] Show` | `0` | When the health bars show: `0` while selected or under the pointer, as the game shows them; `1` also on every damaged unit and building; `2` always (the health bars key starts on). |
+| `[HealthBars] Place` | `0` | `0` under units and buildings, as the game draws them; `1` above them. |
+| `[HealthBars] Colors` | `0` | `0` green, yellow or red by health; `1` the owner's player color. |
+| `[HealthBars] Scale` | `0` | `1` makes a building's bar about as wide as the building on the screen; `0` keeps the game's width for every building. |
+| `[Debug] LogHealthBars` | `0` | `1` logs the boxes of the first units and buildings drawn, for research. |
+| `[Debug] LiveHealthBars` | `0` | `1` reads `[HealthBars]` again every second while the game runs, with `HealthBarsAboveGap` and `HealthBarsFit` (thousandths, `6` and `600`) and `HealthBarsBuildingTop` (hundredths of a building's half height, `150`), for tuning. |
 | `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
 | `[Debug] KeyFont`, `KeySize`, `KeyAlignH`, `KeyAlignV`, `KeyMarginX`, `KeyMarginY` | `2`, `30`, `1`, `1`, `4`, `3` | The look of the keys on the buttons: Fonts table id, text size and margins in thousandths of the screen, and the game's alignment values. Read every couple of seconds, so they can be changed while the game runs. `KeyTune=1` also logs the console's widgets. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
@@ -171,7 +188,16 @@ ahead and kept the path for one that was not. Then in game, the same day: the in
 main menu, a skirmish and a saved game, with load times from the log and `FastLoading` on and
 off; quitting to Windows from a running game seven times, with no crash dump.
 
+Health bars, at 1920×1080 on 2026-11-29, in a skirmish on each side: the game's look with the
+defaults; Always from a game's start, with `\` hiding units' and buildings' bars; When damaged
+showing a hurt building and hiding full ones; Above over infantry, Ents, tents, towers and a
+fortress; player colors; fitted bars from a tent's to a fortress's.
+
 ## Known issues and next steps
+
+- **Health bars:** not checked yet on a hurt unit on the screen, with poison or fire, on a
+  summoned unit's second bar, or in a big battle with every bar on. With **Above**, a tent's bar
+  sits a little high: the game's boxes for buildings are not tight.
 
 - **Faster loading** and **the crash fixes** are not yet checked in a campaign mission, its
   cinematics, or for music and speech by ear. Neither crash can be brought about on demand.
@@ -249,7 +275,8 @@ screen's visible byte only while the remembered instance is still there: startin
 frees the console, and 0.3.0 read the freed memory and could crash on the game's first frame.
 
 Left to the game's own math, which is right for a full screen: the 3D world and what is drawn
-in it (selection circles, the selection box). Health bars have not been looked at yet.
+in it (selection circles, the selection box). Health bars are drawn there too, in screen
+pixels; see **Health bars** below.
 
 **Terrain** (`src/terrain.c`). The terrain's list of visible patches is made by walking its
 quadtree against the culling frustum (`0x641E9B`, from `0x6353B4`), and remade only when the
@@ -259,6 +286,21 @@ camera says it moved. The render rebuilds the camera's projection and view every
 | Address | What it is | Patch |
 | --- | --- | --- |
 | `0x556E11` calls at `0x40602A`, `0x406A62` | At the start of a battlefield frame: has the camera (`0xB51100`) been placed (`+2`) or moved (`+0x28`)? If so the list is remade with the frustum set now, the previous render's | Also yes when the view and projection (`0x74FC00`…`0x74FC47`) differ from those the list was last made with, while the camera is placed on a loaded map (`0xB6BC30`) |
+
+**Health bars** (`src/health_bars.c`). Each battlefield frame the frame function resets the
+bar object (`0xB74DE0`, `0x4B87B6`, which also puts the screen size in it), queues the units'
+bars (`0x447DFC`, the list `0xB66F88`) and the buildings' (`0x52BF48`, the list `0xB67064`) as
+quads, at most 1,000 a frame, and draws them. A bar is two quads (`0x4B887A`): a black
+background and the fill. The game's sizes are fractions of the screen: units 5% of its width,
+buildings 25%, both 0.76% of its height.
+
+| Address | What it is | Patch |
+| --- | --- | --- |
+| `0x447DFC` call at `0x4074A2` | The units' bars: the unit seen (`0x53599B`), alive, not hidden from the player; while the \ key's flag (`0xB9A618`) is off, only while its fade (`+0xBF0`) is up, which rises while it is selected or highlighted (own units: highlighted only, `+0xBE6`); under the bottom of its box (`0x437A15`) | The patch's own loop with the same checks: also every damaged unit (`Show=1`), above the top of its box (`Place=1`), filled with the owner's color (`+0x504`; player `+0xA4`, `Colors=1`) |
+| `0x52BF48` call at `0x4074A7` | The buildings' bars: only while the building's fade (object `+0x850`) is up, whatever the key; under its footprint on the screen (`0x4B896F`); a second bar for one's own building that trains or researches | The same, and with the key's flag or when damaged; above 1.5 × its box's half height over its position (`Place=1`); as wide as 60% of its footprint, between a unit's width and the game's (`Scale=1`) |
+| `0x4B805C` | `mov byte [esi+0x25838], 0`: the key's flag cleared when a game starts | Sets it instead with `Show=2` |
+
+Both loops size bars from the 4:3 width while `Keep4x3` is on, and skip bars off the screen.
 
 **Interface effects** (`src/effects.c`). Sprite effects placed by screens (effect widgets,
 vtable `0x727500`; the pool at `0xBF7900`, drawn by `0x648594`) live in a small 3D space: the

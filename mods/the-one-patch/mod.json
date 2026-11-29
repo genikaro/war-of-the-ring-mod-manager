@@ -63,6 +63,13 @@
       }
     },
     {
+      "title": { "en": "Health bars your way", "ru": "Полоски здоровья на ваш вкус" },
+      "text": {
+        "en": "Health bars can show on what is selected, on everything damaged or on everything, under units and buildings or above them, by health or in their owner's color, and a building's bar can fit the building.",
+        "ru": "Полоски здоровья можно показывать у выделенного, у всего повреждённого или у всего, снизу или сверху, по здоровью или цветом владельца, а полоску здания — подогнать под его размер."
+      }
+    },
+    {
       "title": { "en": "Faster loading", "ru": "Быстрая загрузка" },
       "text": {
         "en": "The loading screen's flames keep up with the load instead of making you wait for them, so a skirmish is ready in about 3 s instead of 5. Files the game reads a few bytes at a time are read in one go.",
@@ -135,6 +142,63 @@
       "hint": {
         "en": "Each button shows its key over its icon: buildings' panels, orders, the build menu, abilities (passive ones until learned) and Fate powers.",
         "ru": "На каждой кнопке поверх значка видна её клавиша: панели зданий, приказы, строительство, способности (пассивные, пока не изучены) и волшебство."
+      }
+    },
+    {
+      "type": "choice",
+      "section": "HealthBars",
+      "key": "Show",
+      "group": { "en": "Health bars", "ru": "Полоски здоровья" },
+      "default": 0,
+      "label": { "en": "When to show", "ru": "Когда показывать" },
+      "hint": {
+        "en": "When selected also means under the pointer, as the game shows them. The health bars key (\\ by default) still shows or hides every bar.",
+        "ru": "У выделенных — это и у того, что под указателем, как показывает игра. Клавиша полосок здоровья (по умолчанию \\) по-прежнему показывает или прячет все полоски."
+      },
+      "choices": [
+        { "value": 0, "label": { "en": "When selected", "ru": "У выделенных" } },
+        { "value": 1, "label": { "en": "When damaged", "ru": "У повреждённых" } },
+        { "value": 2, "label": { "en": "Always", "ru": "Всегда" } }
+      ]
+    },
+    {
+      "type": "choice",
+      "section": "HealthBars",
+      "key": "Place",
+      "group": { "en": "Health bars", "ru": "Полоски здоровья" },
+      "default": 0,
+      "label": { "en": "Where", "ru": "Где" },
+      "choices": [
+        { "value": 0, "label": { "en": "Under", "ru": "Снизу" } },
+        { "value": 1, "label": { "en": "Above", "ru": "Сверху" } }
+      ]
+    },
+    {
+      "type": "choice",
+      "section": "HealthBars",
+      "key": "Colors",
+      "group": { "en": "Health bars", "ru": "Полоски здоровья" },
+      "default": 0,
+      "label": { "en": "Color", "ru": "Цвет" },
+      "hint": {
+        "en": "Poisoned units stay purple and burning buildings orange.",
+        "ru": "Отравленные воины остаются фиолетовыми, горящие здания — оранжевыми."
+      },
+      "choices": [
+        { "value": 0, "label": { "en": "By health", "ru": "По здоровью" } },
+        { "value": 1, "label": { "en": "Player color", "ru": "Цвет игрока" } }
+      ]
+    },
+    {
+      "type": "toggle",
+      "section": "HealthBars",
+      "key": "Scale",
+      "group": { "en": "Health bars", "ru": "Полоски здоровья" },
+      "default": 0,
+      "label": { "en": "Fit the bar to the building", "ru": "Полоска по размеру здания" },
+      "hint": {
+        "en": "A tent's bar is shorter than a fortress's, and bars shrink as the camera zooms out. When off, every building's bar is as wide as the game draws it.",
+        "ru": "У палатки полоска короче, чем у крепости, и полоски уменьшаются, когда камера отдаляется. Если выключить, у всех зданий полоска такой ширины, как рисует игра."
       }
     }
   ]

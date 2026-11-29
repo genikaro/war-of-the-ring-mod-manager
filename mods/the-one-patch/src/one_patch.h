@@ -21,6 +21,12 @@ typedef struct {
     int responsive_orders;  /* [Game] ResponsiveOrders: single player orders at the next turn */
     int log_orders;         /* [Debug] LogOrders: log how long orders take to be carried out */
     int fast_loading;       /* [Game] FastLoading: files read a field at a time are read whole */
+    int health_show;        /* [HealthBars] Show: 0 when selected, 1 when damaged, 2 always */
+    int health_place;       /* [HealthBars] Place: 0 under, 1 above */
+    int health_colors;      /* [HealthBars] Colors: 0 by health, 1 the owner's color */
+    int health_scale;       /* [HealthBars] Scale: a building's bar fits its footprint */
+    int log_health_bars;    /* [Debug] LogHealthBars: log the boxes of the first units and buildings */
+    int live_health_bars;   /* [Debug] LiveHealthBars: read [HealthBars] again every second */
 } OpConfig;
 
 extern OpConfig op_config;
@@ -54,6 +60,7 @@ void op_orders_install(void);
 void op_terrain_install(void);
 void op_crashes_install(void);
 void op_loading_install(void);
+void op_health_bars_install(void);
 /* A screen's instance by Screens table index, while it exists. */
 BYTE *op_live_screen(int screen);
 /* What is selected (0x4B9C1A): 1 one of the buildings, 2 only workers, 3 one other unit, 4 a mixed

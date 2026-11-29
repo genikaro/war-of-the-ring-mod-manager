@@ -6,6 +6,11 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+### Added
+
+- A mod's setting can be a list of choices, picked from a dropdown like the resolution. The One
+  Patch uses it for its health bars: when they show, where, and their color.
+
 ### Changed
 
 - The resolution on a mod's page and the key editor's preset are picked from a dropdown list,

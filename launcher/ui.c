@@ -512,7 +512,9 @@ static struct {
 
 static int control_width(const ModOption *o)
 {
-    return o->type == OPTION_RESOLUTION ? 250 : o->type == OPTION_HOTKEYS ? 150 : 60;
+    if (o->type == OPTION_RESOLUTION || o->type == OPTION_CHOICE)
+        return 250;
+    return o->type == OPTION_HOTKEYS ? 150 : 60;
 }
 
 /* Where an option's label and hint go: the row's left part, beside its control. */
@@ -594,7 +596,8 @@ static RECT option_row(int o)
     return r;
 }
 
-/* An option's control: the switch, the key editor's button, or the resolution's dropdown. */
+/* An option's control: the switch, the key editor's button, or a resolution's or a choice's
+ * dropdown. */
 static RECT option_control(const ModOption *option, int o)
 {
     RECT row = option_row(o);
@@ -1102,6 +1105,17 @@ static void resolution_text(int w, int h, WCHAR *out)
         wsprintfW(out, T(T_RES_VALUE), w, h);
 }
 
+/* What a dropdown shows for an entry: a resolution, or a choice's label. */
+static void entry_text(const ModOption *option, int value_a, int value_b, WCHAR *out)
+{
+    if (option->type == OPTION_CHOICE) {
+        int i = option_choice(option, value_a);
+        str_copy(out, i < 0 ? L"" : LOCAL(option->choice_label[i]), 80);
+    } else {
+        resolution_text(value_a, value_b, out);
+    }
+}
+
 static void paint_option(HDC dc, const Mod *mod, int o)
 {
     const ModOption *option = &mod->options[o];
@@ -1128,7 +1142,7 @@ static void paint_option(HDC dc, const Mod *mod, int o)
         button_at(dc, item(ID_HK_OPEN, o), option_control(option, o), T(T_CHANGE_KEYS), 0, f_button);
     } else {
         WCHAR value[80];
-        resolution_text(app.value_a[o], app.value_b[o], value);
+        entry_text(option, app.value_a[o], app.value_b[o], value);
         dropdown_at(dc, item(ID_CHOICE, o), option_control(option, o), value, f_body);
     }
     text(dc, f_body, C_CREAM, LOCAL(option->label), label, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
@@ -1418,10 +1432,20 @@ static void paint_hotkeys(HDC dc)
 
 /* ---- The open dropdown list ---------------------------------------------------------------- */
 
+/* The option whose list is open (ID_CHOICE). */
+static const ModOption *drop_option(void)
+{
+    return &app.mods[app.page].options[app.drop_param];
+}
+
 int ui_drop_current(void)
 {
     if (app.drop_id == ID_HK_PRESET)
         return app.hk_preset;
+    if (drop_option()->type == OPTION_CHOICE) {
+        int i = option_choice(drop_option(), app.value_a[app.drop_param]);
+        return i < 0 ? 0 : i;
+    }
     for (int i = 0; i < app.mode_count; i++)
         if (app.mode_w[i] == app.value_a[app.drop_param] && app.mode_h[i] == app.value_b[app.drop_param])
             return i;
@@ -1451,7 +1475,9 @@ static void paint_drop(HDC dc)
             fill(dc, bar, C_GOLD);
         }
         WCHAR value[96];
-        if (app.drop_id == ID_CHOICE)
+        if (app.drop_id == ID_CHOICE && drop_option()->type == OPTION_CHOICE)
+            str_copy(value, LOCAL(drop_option()->choice_label[n]), 96);
+        else if (app.drop_id == ID_CHOICE)
             resolution_text(app.mode_w[n], app.mode_h[n], value);
         else
             str_copy(value, LOCAL(app.hk_presets[n].name), 96);

@@ -4,6 +4,163 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Better health bars (The One Patch)
+
+**Status: In progress.** Built on 2026-11-29 and checked in game the same day at 1920 × 1080,
+in a running skirmish (Light against Dark) and in a new one on Хитрый Бильбо (Dark against the
+computer):
+
+- Every setting at its default draws as the game: a unit's bar under its feet while the pointer
+  is on it.
+- Always: a new game starts with every unit's and building's bar, and `\` hides them,
+  the buildings' too.
+- When damaged, with `\` off: a building at about 98% keeps its bar, the full units and
+  buildings show none.
+- Above: units' bars just over their heads (archers, Ents, a hobbit, slaves, a goblin hero),
+  buildings' over their tops (tents, a tower, a fortress, a hall, a goblin hovel).
+- Player color: the orange player's bars are orange.
+- Fit: a tent's bar is about 120 pixels, a fortress's 360 (the 4:3 width is 1440); without
+  it, every building's is 360, where the game drew 480.
+- The mod's page at 96 DPI, in English and Russian: the Health bars panel, the When to show
+  list open, picks by a click and by Down, Enter written to `TheOnePatch.ini`.
+
+Not checked yet: a hurt unit's bar on the screen (none was hurt in view in time), a poisoned
+unit's and a burning building's colors, a summoned unit's second bar, a big battle with every
+bar on, Reset to defaults on the page, other DPIs.
+
+**Goal.** Health bars with a settings section of their own: when they show (when selected, as
+now; when damaged; always), where (under, as now, or above), their color (by health, as now, or
+the owner's), and whether a building's bar fits the building (a tent's bar is now as wide as
+the Citadel's).
+
+**How the game draws them.** Each battlefield frame the frame function resets the bar object
+(`0xB74DE0`, at `0x40749D`), queues the units' bars (`0x447DFC`) and the buildings' bars
+(`0x52BF48`) as quads, at most 1,000 a frame (`0x4B890F`), and draws them (`0x4B7270`). A bar
+is two quads (`0x4B887A`): a black background (`0xBDC3B0`) and, 1 pixel inside it, the fill, as
+long as the health.
+
+- **Units** (the list `0xB66F88`). A unit gets a bar when the local player sees it (`0x53599B`),
+  it is alive, it is not in state 10 or 11 (`+0x57C`), and, if it is hidden, only for its
+  allies. While the `\` key's flag (`0xB9A618`) is off, only while the unit's bar fade (`+0xBF0`)
+  is above zero: it rises while the unit is selected (`+0xBE4`) or highlighted (`+0xBE6`: under
+  the pointer, `0x44818E`, or inside the drag box, `0x44881E`), falls otherwise (`0x435AE5`),
+  and stops at 0.75 (1 for types with `+0x50` set). The player's own units show it only while
+  highlighted. While the flag is on, every unit has one. The flag is cleared at every game
+  start (`0x4B805C`), so the bars always start off.
+- **Buildings** (the list `0xB67064`, each with its object at `+0xBC`). A bar only while the
+  object's fade (`+0x850`) is above zero; the `\` key does not change them. The player's own
+  building that is training or researching gets a second bar under it, the progress
+  (`0x4B8468`).
+- **Where.** A unit's box (`0x437A15`) is its half size, then its center in the world. The bar
+  is centered under the bottom of the box, 3.6% of the screen's height lower (`+0x25830`). A
+  building's bar is centered under its footprint on the screen (`0x4B896F`: the four bottom
+  corners of its box, `0x561720`, put on the ground and projected).
+- **How big.** Set every frame from the screen size (`0x4B87B6`): units 5% of the screen's
+  width by 0.76% of its height (96 × 8 pixels at 1920 × 1080), buildings 25% of the width (480
+  pixels), however big the building and however far the camera. On a wide screen they are a
+  third wider than at 4:3, because the width is the whole screen's.
+- **Color.** Health (`0x43ACD7`: `+0x50C` over the most) below the database's lower threshold
+  (`0x80E5A8` `+0x68`, a percentage) is red (`0xBDC3A0`, 0.80 0.18 0.11), below the upper one
+  (`+0x64`) yellow (`0xBDC3A4`, 0.85 0.82 0.08), else green (`0xBDC39C`, 0.22 0.64 0.17). A
+  poisoned unit (`+0xF60`) is purple (`0xBDC3C4`, 0.77 0.25 0.99), a burning building
+  (`0x440738`) orange (`0xBDC3BC`, 1 0.5 0). The player's own units with a second meter
+  (`0x43AC43`; a summoned unit's time left) get a second bar under the first, white
+  (`0xBDC3AC`).
+- **A player's color** is at player `+0xA4` (`0x55CCE5` on `0xB505E4`, which the exported
+  script function `PlayerGetTeamColor`, `0x4C96FF`, reads too). A unit's owner is at `+0x504`, a
+  building's at `+0xB8`.
+
+**What can be done.** All five asks:
+
+1. **Only damaged ones**: yes. The patch decides which bars are drawn, so it can draw one on
+   every damaged unit and building, besides the selected and highlighted ones the game already
+   shows.
+2. **All bars from the start**: yes, by setting the `\` key's flag when a game starts. It is
+   the "Always" choice below.
+3. **Above**: yes. A unit's top is the top of its box (center plus half height); a building's
+   is the top of its box, projected as its footprint is. Not known yet: how closely the boxes
+   fit the models (banners, spears, riders, Ents, the Balrog, towers).
+4. **Player colors**: yes, from the owner's color.
+5. **Scaled to the building**: yes. Its footprint on the screen gives its width there, so the
+   bar can follow it, and it then also shrinks as the camera zooms out.
+
+**Design.**
+
+- The patch takes the two calls in the frame function (`0x4074A2` to `0x447DFC`, `0x4074A7` to
+  `0x52BF48`) and queues the bars itself, with the game's own checks (the functions above) and
+  its own quad function (`0x4B887A`). The group numbers (`0x44808D`) stay the game's. With every
+  setting at its default it draws what the game draws (apart from the 4:3 width, below), which
+  the screenshots check.
+- **Settings.** The health bars get a section of their own, `[HealthBars]` in
+  `TheOnePatch.ini`, and a "Health bars" panel on the mod's page:
+
+  | Setting | On the page | Choices | Default |
+  | --- | --- | --- | --- |
+  | `Show` | When to show | 0 When selected, 1 When damaged, 2 Always | 0 |
+  | `Place` | Where | 0 Under, 1 Above | 0 |
+  | `Colors` | Color | 0 By health, 1 Player color | 0 |
+  | `Scale` | Fit the bar to the building | 0 off, 1 on | 0 |
+
+- **When** (`Show`).
+  - *When selected*: the game's own rule. A bar fades in while a unit or building is selected
+    or highlighted (under the pointer or in the drag box); the player's own units show it only
+    while highlighted.
+  - *When damaged*: as When selected, and also every damaged unit and building the player sees,
+    at 0.75 opacity (1 for the types the game shows opaque). Under construction a building's
+    health grows with the work, so its bar shows the progress.
+  - *Always*: every unit and building the player sees. A game starts with the `\` key's flag on.
+  - The `\` key still switches all bars on and off over the chosen setting (off from Always is
+    When selected), and now does it for buildings too.
+- **Where** (`Place`). Under is the game's place. Above: a unit's bar is centered over the top
+  of its box, 0.6% of the screen's height up. A building's box is not tight (its center is on
+  the ground; a tent's top is about 1 × its half height above it, a fortress's 2 ×), so its bar
+  goes 1.5 × the half height up, which puts it over every building tried, a tent's a little
+  high.
+- **Color** (`Colors`). By health is the game's green, yellow and red. Player color fills the
+  bar with its owner's color; its length still shows the health. Either way a poisoned unit
+  stays purple, a burning building orange, and the second bar white.
+- **Scale** (`Scale`). On, a building's bar is 60% as wide as its footprint on the screen (the
+  footprint is wider than the model), at least a unit's bar and at most the game's width; units
+  keep one size. Off, the game's sizes.
+- Either way, while `Keep4x3` is on, the sizes come from the 4:3 width (height × 4/3), as the
+  rest of the interface, so bars keep their shape on a wide screen.
+- Bars whose place is off the screen are not queued, so the 1,000 quads go to the ones that
+  show; the log says the first time the batch was full.
+- For research and tuning: `[Debug] LogHealthBars=1` logs the boxes of the first units and
+  buildings drawn; `[Debug] LiveHealthBars=1` reads `[HealthBars]` again every second while the
+  game runs, with the gap, the fit and the building top as `[Debug]` numbers.
+- **The mod's page.** `mod.json` gets a new option type, `choice`: a `section`, a `key`, a
+  `default` and `choices`, each a `value` and a `label`. The page shows it as a dropdown, like
+  the resolution, and writes the value to the `.ini` as it is picked. When to show, Where and
+  Color are choices; Fit the bar to the building is a switch.
+
+**Files.** `mods/the-one-patch/src/health_bars.c` (new), `main.c`, `one_patch.h`,
+`TheOnePatch.ini` (the `[HealthBars]` section), `mod.json` (the panel and a feature), the
+mod's `README.md` and `CHANGELOG.md`. For the `choice` type: `launcher/mods.c`,
+`launcher/launcher.h`, `launcher/ui.c`, `launcher/main.c`, `README.md` (the `mod.json`
+table) and `docs/CHANGELOG.md`.
+
+**Checks.** In game at 1920 × 1080, in a skirmish with an ally and an enemy, and with
+`WidenView` and `Keep4x3` both on and off:
+
+- Every setting at its default: screenshots match the game without the patch (bars under the
+  feet, the same colors; the same sizes with `Keep4x3` off).
+- When damaged: hurt units and buildings of every player show bars and lose them when healed;
+  full ones show them only while selected or under the pointer; hidden enemies show none; a
+  construction site shows its progress.
+- Always: a new game and a loaded one start with every bar. In each setting `\` switches all
+  bars on and off, for units and buildings.
+- Above: bars over infantry, riders, a troll, an Ent, the Balrog, a tent, a tower and the
+  Citadel, close up and zoomed out.
+- Player colors in a game of four or more players, dark colors against the black background
+  included; a poisoned unit stays purple and a burning building orange; a summoned unit's
+  second bar is there.
+- Scale: a tent's, a tower's and the Citadel's bars, close up and zoomed out.
+- A big battle with every bar on: the log says whether the batch filled; the frame rate is the
+  same as the game's own `\`.
+- The mod's page at 96 DPI, in English and Russian: the Health bars panel, each dropdown open,
+  and `TheOnePatch.ini` after each pick and after Reset to defaults.
+
 ## Keys on the Fate powers (The One Patch)
 
 **Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29.
