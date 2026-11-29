@@ -1,7 +1,8 @@
 # The One Patch
 
 The main patch for War of the Ring: modern resolutions first, then keys, fixes and
-quality-of-life changes.
+quality-of-life changes. Screenshots of the game without and with it are in the
+[main README](../../README.md#before-and-after).
 
 ## Features
 

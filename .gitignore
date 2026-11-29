@@ -5,3 +5,10 @@
 
 # Logs written next to mod DLLs while testing
 *.log
+
+# Local tool and editor state
+/.claude/
+/.vscode/
+/.idea/
+Thumbs.db
+desktop.ini

@@ -10,7 +10,6 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
   selected, as before; when damaged; always), where (under units and buildings, as before, or
   above them), their color (by health, as before, or the owner's player color), and **Fit the
   bar to the building**, which makes a tent's bar shorter than a fortress's.
-
 - Responsive orders: in single player, orders are carried out at the next turn, within 0.2 s,
   instead of 0.4-0.6 s after they are given. **Responsive orders** on the mod's page turns it
   off. Multiplayer games and replays are not changed.
@@ -23,6 +22,19 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 ### Changed
 
 - The health bars key (`\`) shows and hides the buildings' bars too, not only the units'.
+- The **Resolution** setting in the mod manager has no hint any more: its list says what
+  Desktop is (`mod.json`).
+- The key editor's **Hero abilities on Q W E R** is now **Q W E R instead of F1-F4**: the units
+  each building trains on `F1`-`F3` move to `Q W E` too, not only the hero abilities.
+- Faster loading: the loading screen's flames keep up with the load instead of taking at least
+  4 s to run along the ring, which the game waited for. A skirmish is ready in about 3 s
+  instead of 5, the main menu's scene in 1 s instead of 4.
+- Files the game reads a few bytes at a time are read whole at once and served from memory,
+  instead of a call into Windows for every few bytes; the game's database loads in about 40 ms
+  instead of 0.8 s.
+- The attack button of units and workers shows the attack-move key (`A`) as a hint, on the
+  button and in its tooltip title: it has no key of its own, and holding that key while
+  ordering a move also attacks on the way.
 
 ### Fixed
 
@@ -42,22 +54,6 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 - The Fate powers show their keys too: each power's button on the Fate powers panel has its key
   drawn over the icon, and its tooltip's title ends with it, for example «Слепота (Q)», on both
   sides.
-
-### Changed
-
-- The **Resolution** setting in the mod manager has no hint any more: its list says what
-  Desktop is (`mod.json`).
-- The key editor's **Hero abilities on Q W E R** is now **Q W E R instead of F1-F4**: the units
-  each building trains on `F1`-`F3` move to `Q W E` too, not only the hero abilities.
-- Faster loading: the loading screen's flames keep up with the load instead of taking at least
-  4 s to run along the ring, which the game waited for. A skirmish is ready in about 3 s
-  instead of 5, the main menu's scene in 1 s instead of 4.
-- Files the game reads a few bytes at a time are read whole at once and served from memory,
-  instead of a call into Windows for every few bytes; the game's database loads in about 40 ms
-  instead of 0.8 s.
-- The attack button of units and workers shows the attack-move key (`A`) as a hint, on the
-  button and in its tooltip title: it has no key of its own, and holding that key while
-  ordering a move also attacks on the way.
 
 ## [0.7.0] - 2026-11-28
 
