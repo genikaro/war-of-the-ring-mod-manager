@@ -194,6 +194,13 @@ defaults; Always from a game's start, with `\` hiding units' and buildings' bars
 showing a hurt building and hiding full ones; Above over infantry, Ents, tents, towers and a
 fortress; player colors; fitted bars from a tent's to a fortress's.
 
+The English `Rings.exe` 1.01.0011 without the widescreen fix (SHA-256 `1874e8c3…4dd3ac`), on
+2026-11-29, started from the mod manager 0.3.0 with the English game's files: every patch site
+applied, the database and the main menu loaded. It differs from the widescreen executable only
+in the sizes in its two display mode tables and in its camera's field of view, 45° instead of
+60°, so with Hor+ a 16:9 screen sees about 58° across instead of 75°: the original game's
+distance, wider. Not yet looked at in game.
+
 ## Known issues and next steps
 
 - **Health bars:** not checked yet on a hurt unit on the screen, with poison or fire, on a
@@ -216,8 +223,14 @@ fortress; player colors; fitted bars from a tent's to a fortress's.
   keys ([HOTKEYS.md](HOTKEYS.md)).
 - **No windowed mode.** The game never reads `Fullscreen` in `Rings.ini`: it always runs
   exclusive fullscreen on the main screen.
-- Only one executable has been tried. Another build of `Rings.exe` may have different code at
-  the patched addresses; the patch then skips those sites and says so in the log.
+- Two executables have been tried: the Russian edition's widescreen one, and the English one
+  without the widescreen fix (every site applies, not yet played). Another build of `Rings.exe`
+  may have different code at the patched addresses; the patch then skips those sites and says
+  so in the log.
+- **English executable:** the Options screen's resolution list is filled from a second mode
+  table (`0x48CAB2`) the patch leaves alone. On the widescreen executable its entry happens to
+  read 1920 × 1080; on the English one it may read 640 × 480 whatever the size really is. Not
+  checked yet.
 
 ## How it works
 

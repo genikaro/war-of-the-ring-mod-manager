@@ -6,6 +6,11 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+### Added
+
+- The English `Rings.exe` 1.01.0011, without the widescreen fix, is a known build: the game page
+  shows its version instead of calling it untested.
+
 ## [0.3.0] - 2026-11-29
 
 ### Added

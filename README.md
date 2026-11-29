@@ -89,8 +89,10 @@ them. The launcher closes when the game has started. It keeps its choices in `Mo
 next to it; nothing in the game folder is changed. The window is in English and Russian.
 
 **Needs** Windows and the original game, `Rings.exe` 1.01.0011. The mods are tested against the
-Russian edition of that build. Each patch checks the code it changes first and skips itself,
-with a line in the mod's log, when the executable is different.
+Russian edition of that build, whose `Rings.exe` has the community widescreen fix; The One
+Patch also applies in full to the English `Rings.exe` 1.01.0011 without it. Each patch checks
+the code it changes first and skips itself, with a line in the mod's log, when the executable is
+different.
 
 **Getting it.** Download the zip from the
 [Releases](https://github.com/genikaro/war-of-the-ring-mod-manager/releases) page, unzip it
