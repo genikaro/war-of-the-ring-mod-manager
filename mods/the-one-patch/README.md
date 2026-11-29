@@ -27,7 +27,8 @@ cooldown sweeps over abilities follow the same layout, and labels shrink to fit 
 against the full screen width, so long Russian labels spilled out). Some parts follow the
 screen instead:
 
-- the **dimming behind in-game menus** (Esc, objectives) covers the whole screen;
+- the **dimming behind in-game menus** (Esc, Load, Save, Settings, Objectives) covers the whole
+  screen;
 - the **cinematic bars** of cutscenes span the whole width; the speakers' frames stay in the
   4:3 area, with their animated 3D heads drawn inside them;
 - the **hero portraits** stay at the right edge and the **messages** at the top-left corner,
@@ -215,7 +216,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 
 | Where | What it does |
 | --- | --- |
-| `0x5DD183` calls in `0x5DCBC4`, `0x5DCC34`, `0x5DCCAE`, `0x5DCD12`, `0x5DCD50` | A quad's pixel rectangle (`+0x84`…`+0x94`) is redone from its normalized one (`+0x74`…`+0x80`) before its four screen-space vertices are built; a quad without art (`+0x9C` = 0) covering the whole width keeps the whole screen |
+| `0x5DD183` calls in `0x5DCBC4`, `0x5DCC34`, `0x5DCCAE`, `0x5DCD12`, `0x5DCD50` | A quad's pixel rectangle (`+0x84`…`+0x94`) is redone from its normalized one (`+0x74`…`+0x80`) before its four screen-space vertices are built; a quad without art (`+0x9C` = 0) covering the whole width keeps the whole screen, and so does one tinted black (`+0xF4`) that stops at most 0.01 short of either edge, with or without art (the Load and Save menus' dimming stops 2 pixels short) |
 | `0x5D2880`, `0x5D0E97` | Lays out a text line: left edge = width × anchor (`+0x2C`), aligned; then places each glyph |
 | `0x5D183F` | A text box's clip rectangle |
 | `0x5D2189`, `0x5D200E`, `0x5D230F`, `0x5D2489`, `0x5D0AE9` | Text measuring for word wrap and the caret |

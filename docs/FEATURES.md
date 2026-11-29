@@ -4,6 +4,48 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Dimming behind every in-game menu (The One Patch)
+
+**Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29 at 1920 ×
+1080, in a skirmish on Хитрый Бильбо, with the game's own screenshots against one taken before
+any menu opened. Brightness at the left and right edges (outside the 4:3 area), where 1.00 is
+not dimmed: Esc menu 0.42 and 0.40, Load 0.42 and 0.41, Save (after its move) 0.42 and 0.40,
+Settings 0.41 and 0.41, the exit question 0.40 and 0.40; inside the 4:3 area beside the panels
+0.36-0.48. The skirmish setup and the stats screen keep their dark bars, and the main menu looks
+as before. Not checked: Objectives, which a skirmish greys out. The tech tree has no dimming in
+its layout: its page fills the 4:3 area and the game shows undimmed at the sides (1.00).
+
+**Goal.** Since 0.2.0 the dimming behind the in-game Esc menu covers the whole wide screen, but
+behind some of the menus it opens it still covers only the 4:3 area in the middle. Cover the
+whole screen behind all of them.
+
+**Why.** The patch spreads a quad over the whole screen when it has no art (`+0x9C` = 0) and
+spans the width: left edge at most 0.001, right edge at least 0.999. The game's own layouts
+(`Screens.H2O`) do not all place their dimming exactly. The Esc menu's, Settings', Objectives',
+the tech tree's and the dialog boxes' are 0, 0, 1 × 1. The Load menu's is at x −0.00187, so its
+right edge is 0.99813. The Save menu's starts at 0, 0 and moves to that same place (its second
+key). Both are 2 pixels off at 1024 wide, so the patch keeps them in the 4:3 area like any
+other control. All of them are black at 57-60% (`0x91000000`-`0x98000000`). (The numbers come
+from the `.lsr` records: an id and the number of keys, then for each key its time and three
+more words, the rectangle x, y, z, scale, w, h and the color.)
+
+**Design.** In `op_place_control`, a quad tinted black (each of red, green and blue at most
+`0x0F`, `+0xF4`) covers the whole screen when its left edge is at most 0.01 and its right edge
+at least 0.99, with or without art. A plain quad without art still needs 0.001 and 0.999, as
+before. The art does not matter for black: Settings' dimming record holds a value where the Esc
+menu's has none, which may be art, and a black quad shows nothing that stretching could
+distort. The slack is for black only because the layouts also have white controls that nearly
+span the width (the unit tech trees' panels, the in-game Settings frame, the Tutorials
+background, two invisible strips in the multiplayer menu), which must stay in the 4:3 area. No
+setting: it is a fix.
+
+**Files.** `mods/the-one-patch/src/interface.c`; the mod's `README.md` and `CHANGELOG.md`.
+
+**Checks.** In game at 1920 × 1080, in a skirmish: the dimming behind the Esc menu and behind
+Load, Save, Settings, Objectives and the tech tree reaches both edges of the screen; the menus
+themselves, the console, the hero portraits and the cinematic bars look as before. The main
+menu's screens keep their dark bars at the sides.
+
 ## Dropdown lists, and fewer labels
 
 **Status: Done** (in the mod manager's next release). Checked on 2026-11-29 with screenshots at

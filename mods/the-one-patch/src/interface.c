@@ -11,9 +11,9 @@
  * The patch lays the interface out in a 4:3 "interface width" (height x 4/3) centered on the
  * screen: controls, text, word wrap, the minimap's overlays and the pointer all use it, so the
  * interface is undistorted and clicks land on what is drawn. The 3D world fills the screen.
- * Two exceptions: plain-color controls covering the whole screen (the dimming behind in-game
- * menus) still cover it, and the hero portraits and the messages panel keep to the screen's
- * edges, as they do at 4:3.
+ * Two exceptions: plain or black controls spanning the screen's width (the dimming behind in-game
+ * menus) still cover the whole screen, and the hero portraits and the messages panel keep to the
+ * screen's edges, as they do at 4:3.
  */
 #include "one_patch.h"
 
@@ -28,8 +28,12 @@ static const DWORD quad_sites[] = { 0x5DCC2D, 0x5DCC8C, 0x5DCD09, 0x5DCD47, 0x5D
 #define CONTROL_NW 0x7C
 #define CONTROL_PX 0x84
 #define CONTROL_PW 0x90
-#define CONTROL_ART_STATE 0x9C   /* the control's art, 0 when it has none */
+#define CONTROL_ART_STATE 0x9C   /* the control's art set, 0 when it has none */
 #define CONTROL_COLOR     0xF4   /* ARGB, copied into the vertices */
+/* How far from the screen's edges a black quad may stop and still span its width: the game's
+ * layouts put the dimming behind the in-game Load menu, and the Save menu's once it has moved,
+ * at x -0.00187 with width 1, 2 pixels short of the right edge at 1024 wide. */
+#define SPAN_SLACK 0.01f
 
 /* OPEN_SCREEN (ecx = screen, Screens table index on the stack) loads the screen's layout and
  * creates its widgets before it returns. */
@@ -338,10 +342,14 @@ void __cdecl op_place_control(BYTE *control)
     float offset = ((float)w - interface_width) * 0.5f;
     float nx = F(control, CONTROL_NX), nw = F(control, CONTROL_NW);
     int full_width = nx <= 0.001f && nx + nw >= 0.999f;
+    int nearly_full_width = nx <= SPAN_SLACK && nx + nw >= 1.0f - SPAN_SLACK;
     int no_art = *(DWORD *)(control + CONTROL_ART_STATE) == 0;
-    if (full_width && no_art) {
-        /* A plain color across the whole screen (the dimming behind in-game menus): cover
-         * the whole screen, as the game draws it. */
+    DWORD color = *(DWORD *)(control + CONTROL_COLOR);
+    int black = (color & 0xF0F0F0) == 0;   /* red, green and blue each at most 0x0F */
+    if ((full_width && no_art) || (nearly_full_width && black)) {
+        /* A plain quad across the whole width, or a black one across nearly all of it (the
+         * dimming behind in-game menus, black at 57-60%, with or without art): cover the whole
+         * screen, as the game draws it. Nothing in a black quad can look stretched. */
         F(control, CONTROL_PX) = nx * (float)w;
         F(control, CONTROL_PW) = nw * (float)w;
     } else {

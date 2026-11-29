@@ -17,6 +17,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Fixed
 
+- The dimming behind the in-game Load and Save menus covers the whole screen, as it does behind
+  the Esc menu, instead of only the 4:3 area in the middle.
 - A crash of the original game in missions (seen in Siege of the Iron Hills), when a unit's
   path was shortened to a waypoint that was not ahead of it.
 - A crash of the original game when quitting, when a part of the game looked up units after
