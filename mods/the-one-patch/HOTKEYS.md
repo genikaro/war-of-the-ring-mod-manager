@@ -195,9 +195,12 @@ lists every key:
   opens it.
 
 **Presets** live in `hotkeys.json` and are applied with **Use**: **The game's keys** (every
-default, which also resets all keys) and **Hero abilities on Q W E R**. The second moves the
-keys that would clash to free ones: Garrison to `Y`, Build Citadel to `K`, Build Elven Sanctuary
-to `V` and Build Goblin Hovel to `C`. **Grid** is added in phase 3.
+default, which also resets all keys) and **Q W E R instead of F1-F4**. The second puts every
+key that is on `F1`-`F4` by default on `Q W E R`: the hero abilities, and the units of the 11
+buildings that train on `F1`-`F3` (none of them uses `Q W E` for anything else). It moves the keys
+that would clash with the hero abilities to free ones: Garrison to `Y`, Build Citadel to `K`,
+Build Elven Sanctuary to `V` and Build Goblin Hovel to `C`. Until 2026-11-29 it was **Hero
+abilities on Q W E R** and moved only the abilities. **Grid** is added in phase 3.
 
 **`Hotkeys.ini`**, next to the DLL. It lists only keys that differ from the game's defaults, so
 the file is short and easy to share; every key it does not list has its default. Names are the

@@ -86,8 +86,9 @@ game lets players change, in 30 groups (camera, unit orders, hero abilities, eac
 English or Russian, with a line on what each does and a search by action or by key. Click a row
 and press the new key. When two keys would clash by the game's rules, it names the other key
 and offers to swap, take the key or keep both; keys that already clash are shown in amber,
-including five clashes in the game's own defaults. **Hero abilities on Q W E R** is one click,
-with the keys it displaces moved to free ones, and **The game's keys** resets everything. A
+including five clashes in the game's own defaults. **Q W E R instead of F1-F4** is one click:
+hero abilities and the units buildings train move from `F1`-`F4` to `Q W E R`, with the keys
+this displaces moved to free ones; **The game's keys** resets everything. A
 cheat sheet page lists every key to print. The keys are saved in `Hotkeys.ini` and apply to
 every profile; without that file each profile keeps its own keys, as without the patch. A
 change made in the game's own key screen is written back to `Hotkeys.ini`.

@@ -30,6 +30,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Changed
 
+- The key editor's **Hero abilities on Q W E R** is now **Q W E R instead of F1-F4**: the units
+  each building trains on `F1`-`F3` move to `Q W E` too, not only the hero abilities.
 - Faster loading: the loading screen's flames keep up with the load instead of taking at least
   4 s to run along the ring, which the game waited for. A skirmish is ready in about 3 s
   instead of 5, the main menu's scene in 1 s instead of 4.
