@@ -20,7 +20,7 @@ without stretching and a wider view on wide screens.
 | --- | --- |
 | Mod manager window (`launcher/`) | `ModManager.exe`: finds the game folder, tick mods, change their settings, play. English and Russian. |
 | Loader (`loader/`) | Starts `Rings.exe` and loads mod DLLs into it before the game's code runs; also as `loader.exe` on the command line. |
-| [The One Patch](mods/the-one-patch/README.md) | Native resolution, a wider view on wide screens (Hor+), menus and HUD in their 4:3 shape with hero portraits and messages at the screen edges; every key changeable in the mod manager, for every profile; single player orders carried out within 0.2 s instead of 0.4-0.6 s. |
+| [The One Patch](mods/the-one-patch/README.md) | Native resolution, a wider view on wide screens (Hor+), menus and HUD in their 4:3 shape with hero portraits and messages at the screen edges; every key changeable in the mod manager, for every profile; single player orders carried out within 0.2 s instead of 0.4-0.6 s; faster loading (a skirmish in about 3 s instead of 5); two crashes of the original game fixed. |
 
 ## Playing
 

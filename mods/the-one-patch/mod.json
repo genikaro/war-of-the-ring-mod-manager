@@ -58,8 +58,15 @@
     {
       "title": { "en": "Fixes", "ru": "Исправления" },
       "text": {
-        "en": "The ground is drawn to the screen's edges as soon as a game starts, the loading screen's flames burn along the ring's runes again, the dimming behind in-game menus covers the whole screen, and the cutscenes' cinematic bars span its width.",
-        "ru": "Земля видна до краёв экрана сразу после начала игры, пламя на экране загрузки снова горит по рунам кольца, затемнение за меню в игре закрывает весь экран, а полосы в роликах тянутся на всю его ширину."
+        "en": "The ground is drawn to the screen's edges as soon as a game starts, the loading screen's flames burn along the ring's runes again, the dimming behind in-game menus covers the whole screen, and the cutscenes' cinematic bars span its width. Two crashes of the original game, in missions and on quitting, are fixed.",
+        "ru": "Земля видна до краёв экрана сразу после начала игры, пламя на экране загрузки снова горит по рунам кольца, затемнение за меню в игре закрывает весь экран, а полосы в роликах тянутся на всю его ширину. Два вылета оригинальной игры, в миссиях и при выходе из неё, устранены."
+      }
+    },
+    {
+      "title": { "en": "Faster loading", "ru": "Быстрая загрузка" },
+      "text": {
+        "en": "The loading screen's flames keep up with the load instead of making you wait for them, so a skirmish is ready in about 3 s instead of 5. Files the game reads a few bytes at a time are read in one go.",
+        "ru": "Пламя на экране загрузки поспевает за загрузкой, а не заставляет себя ждать, и сражение готово примерно через 3 с вместо 5. Файлы, которые игра читает по нескольку байт, читаются за один раз."
       }
     }
   ],

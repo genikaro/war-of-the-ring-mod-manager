@@ -10,15 +10,30 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
   instead of 0.4-0.6 s after they are given. **Responsive orders** on the mod's page turns it
   off. Multiplayer games and replays are not changed.
 - `[Debug] LogOrders` writes how long orders take to be carried out to the log.
+- `[Game] FastLoading=0` turns faster loading off, for comparing; the log says how long the
+  game's database and each map took to load.
 - The mod's page in the mod manager (0.2.0): its settings grouped under Display and Controls,
   and a list of what the mod does, in English and Russian (`mod.json`).
 
 ### Fixed
 
+- A crash of the original game in missions (seen in Siege of the Iron Hills), when a unit's
+  path was shortened to a waypoint that was not ahead of it.
+- A crash of the original game when quitting, when a part of the game looked up units after
+  they were freed.
 - On a wide screen, an ability's cooldown sweep covers its own button again, instead of being
   drawn a third wider and off to the side.
 - When a game starts, the ground is drawn to the screen's edges at once. It used to be missing
   outside the 4:3 area of a wide screen, and sometimes everywhere, until the camera moved.
+
+### Changed
+
+- Faster loading: the loading screen's flames keep up with the load instead of taking at least
+  4 s to run along the ring, which the game waited for. A skirmish is ready in about 3 s
+  instead of 5, the main menu's scene in 1 s instead of 4.
+- Files the game reads a few bytes at a time are read whole at once and served from memory,
+  instead of a call into Windows for every few bytes; the game's database loads in about 40 ms
+  instead of 0.8 s.
 
 ## [0.7.0] - 2026-11-28
 

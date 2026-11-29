@@ -20,6 +20,7 @@ typedef struct {
     int keys_on_buttons;    /* [Interface] KeysOnButtons: the key drawn on each button */
     int responsive_orders;  /* [Game] ResponsiveOrders: single player orders at the next turn */
     int log_orders;         /* [Debug] LogOrders: log how long orders take to be carried out */
+    int fast_loading;       /* [Game] FastLoading: files read a field at a time are read whole */
 } OpConfig;
 
 extern OpConfig op_config;
@@ -51,6 +52,8 @@ void op_tooltips_install(void);
 void op_key_letters_install(void);
 void op_orders_install(void);
 void op_terrain_install(void);
+void op_crashes_install(void);
+void op_loading_install(void);
 /* A screen's instance by Screens table index, while it exists. */
 BYTE *op_live_screen(int screen);
 /* What is selected (0x4B9C1A): 1 one of the buildings, 2 only workers, 3 one other unit, 4 a mixed

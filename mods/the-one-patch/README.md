@@ -48,6 +48,31 @@ a game that was the 4:3 view from before the console was shown, so the sides of 
 had no ground, and sometimes the loading screen's view, so there was no ground at all, until
 the camera moved. The patch works it out again whenever the view itself changes.
 
+**Faster loading.** Most of a map's load was spent waiting for the loading screen's flames:
+they run along the ring's runes to show the progress, but at most a whole ring in 4 s, and the
+game waited for them to reach the end after the map was ready. With the patch they keep up with
+the real progress (a whole ring in 0.5 s at most), so a skirmish is ready in 3 s instead of
+5 s, the main menu's scene in 1 s instead of 4 s, and a saved game in 7 s instead of 8 s.
+
+The game also reads most of its data a field at a time, often 4 bytes, and every read is two or
+three calls into Windows (five for a file inside an archive). Once a file turns out to be read
+that way (32 small reads), the patch reads the rest of it in one go and the game's own in-memory
+file mode serves the remaining reads; the game gets the same bytes. The game's database now
+loads in about 40 ms instead of 0.8 s. Files read in big blocks (music, speech), files of which
+only a header is read, files over 32 MB, the archives themselves and movies are read as before.
+The log says how long the database and each map took to load.
+
+**Two crashes of the original game are gone.** The game writes a crash dump into its folder
+when it crashes, and two crashes showed up there without any mod:
+
+- **in missions** (Siege of the Iron Hills, twice): when a unit's path is shortened to the
+  farthest waypoint it can walk to in a straight line, the waypoints before it are removed; when
+  that waypoint was not ahead of them, the removal ran off the end of the path and crashed. The
+  patch checks first and keeps such a path as it is. Only a path that would have crashed is
+  treated differently, so replays and multiplayer stay in step;
+- **on quitting**: the shutdown frees the units before a part of the game that still looks
+  units up; the lookup now finds none instead of reading freed memory.
+
 **Orders are carried out at once in single player.** The game sends your orders as a turn
 every 200 ms and carries a turn out two turns after it was sent, even with no other player to
 wait for: every move, attack, unit trained or research started happened 0.4-0.6 s after the
@@ -94,6 +119,7 @@ orders (Hold ground, Guard, Patrol, Harvest) and the workers' build page show th
 | `[Interface] ShowKeys` | `1` | `1` ends a button's tooltip title with its key; `0` leaves the titles as the game writes them. Not on the mod's page yet. |
 | `[Interface] KeysOnButtons` | `1` | `1` draws each button's key over its icon (**Keys on buttons** on the mod's page); `0` draws none. |
 | `[Game] ResponsiveOrders` | `1` | `1` carries out single player orders at the next turn (**Responsive orders** on the mod's page); `0` keeps the game's two turns of delay. |
+| `[Game] FastLoading` | `1` | `1` lets the loading screen's flames keep up with the load and reads files whole that the game reads a few bytes at a time; `0` keeps the game's own loading. The log gives the load times either way, for comparing. Not on the mod's page. |
 | `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
 | `[Debug] KeyFont`, `KeySize`, `KeyAlignH`, `KeyAlignV`, `KeyMarginX`, `KeyMarginY` | `2`, `30`, `1`, `1`, `4`, `3` | The look of the keys on the buttons: Fonts table id, text size and margins in thousandths of the screen, and the game's alignment values. Read every couple of seconds, so they can be changed while the game runs. `KeyTune=1` also logs the console's widgets. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
@@ -105,7 +131,9 @@ game saves a profile's keys. It lists the keys that differ from the game's, by t
 
 `TheOnePatch.log` is written next to the DLL on every start: the settings, the resolution, the
 camera's field of view, how many patch sites were applied, when keys were set from
-`Hotkeys.ini`, and the first few times the ground in view was worked out again for a new view.
+`Hotkeys.ini`, the first few times the ground in view was worked out again for a new view, how
+long the database and each map took to load and how many files were read whole, and whenever
+one of the crash fixes stepped in.
 
 ## Checked
 
@@ -128,7 +156,19 @@ and the game starts and plays as before. The cooldown sweeps over Grishnakh's ab
 their own buttons, the same day. The ground at the start of a game, the same day: it reaches
 the screen's edges at once.
 
+Reading files whole and the two crash fixes, on 2026-11-29, outside the game: a test program
+mapped `Rings.exe`, loaded the patch and drove the game's own code. All patch sites applied; the
+game's file functions gave a test file's exact bytes through reads, seeks, the end of the file,
+closing and reopening, and turned it into memory only for a field-at-a-time reader; the unit
+lookup answered none once the table was freed; the path check let the removal run for waypoints
+ahead and kept the path for one that was not. Then in game, the same day: the intro movie, the
+main menu, a skirmish and a saved game, with load times from the log and `FastLoading` on and
+off; quitting to Windows from a running game seven times, with no crash dump.
+
 ## Known issues and next steps
+
+- **Faster loading** and **the crash fixes** are not yet checked in a campaign mission, its
+  cinematics, or for music and speech by ear. Neither crash can be brought about on demand.
 
 - **Responsive orders** are played in a skirmish only: saved games, a campaign mission,
   replays and a LAN game are still to be checked, and the delay measured with

@@ -4,6 +4,133 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Faster loading (The One Patch)
+
+**Status: In progress.** Built and checked outside the game (2026-11-29): a test program mapped
+`Rings.exe`, loaded the patch and drove the game's own file functions on a test file. All four
+sites applied; reads, seeks, the end of the file, closing and reopening gave the file's exact
+bytes; a field-at-a-time reader was turned into memory at the 32nd read, a header reader, a
+block reader and a marked file were not. The game's reader went through the file 4 bytes at a
+time in 3 ms instead of 615 ms. Archive entries are not tested (that needs the game's archives).
+
+In game (2026-11-29, 1920 × 1080; skirmish Light against Dark on Хитрый Бильбо, and one saved
+game): the intro movie plays, and the main menu, the skirmish and the saved game load and play;
+quitting to Windows from a game five times left no crash dump. Load times from the log:
+
+| Load | `FastLoading=1` | `FastLoading=0` |
+| --- | --- | --- |
+| Database (start) | 47 ms | 828 ms |
+| Main menu scene | 4,104 ms | 4,079 ms |
+| Skirmish | 5,185 ms | 5,245 ms |
+| Saved game | 8,109 ms | 8,413 ms |
+
+Maps hardly changed, so the plan grew a second part, the loading screen's flames, below. The
+first build also logged every pass of the loading thread's loop as a map load; it now logs only
+real loads (`0x80E466` set).
+
+With the faster flames, the same day: the main menu scene loads in 1.1 s instead of 4.1 s, the
+skirmish in 3.0 s instead of 5.2 s and the saved game in 6.8 s instead of 8.1 s. Sampled from
+outside, the game leaves its loading state and its simulation starts ticking 0.05-0.2 s after
+the log's load time: the skirmish plays at 3.2 s (5.1 s before), the saved game at 7.0 s. The
+wait for the flames is now 150 ms. Both games played on, and quitting to Windows left no dump.
+Still to do: a mission cinematic, music and speech, and a campaign mission.
+
+**Goal.** Game data is read a field at a time, each field with its own system calls. Read a file
+whole once its reader turns out to read it that way, and serve the rest from memory, without
+changing a byte of what the game reads. And do not keep the player waiting for the loading
+screen's flames once the map is loaded.
+
+**Why.** Every file is a file object (`0x594CE0` reads, `0x594E72` seeks, `0x594F75` tells,
+`0x5950DB` sizes, `0x59516C` closes; `+0` its kind: 1 a file on disk, 2 an entry in an archive,
+3 a buffer in memory). A read of a file on disk is `SetErrorMode`, `ReadFile`, `SetErrorMode`;
+a read of an archive entry also seeks the archive (`0x596E9A`), which calls `GetFileSize` and
+`SetFilePointer` first. 3,871 of the game's 5,987 read calls read 4 bytes. Reading the
+`Database` files 4 bytes at a time this way took 2.4-3.8 s in a test program, against 5 ms with
+one read per file. The game already supports kind 3 everywhere (read, seek, tell, size, close
+frees the buffer), but never uses it for a file.
+
+The flames: the loading screen's two flames run along the ring's runes to show how far the load
+is. The map loader (`0x412ADF`) raises the target as it goes (`0x80E468`, to 1.0 at the end),
+and the loading screen (`0x4ADBFF`, every frame) moves the flames toward it at most 0.00025 of
+the ring per ms (a whole ring in 4 s), with that step smoothed by 1% per frame. When its work
+is done, the loader sleeps in 50 ms steps until the flames reach the end (`0x413578`): timed in
+game, 3.1 s of the main menu scene's 4.1 s load, 2.2 s of the skirmish's 5.1 s, 1.4 s of the
+saved game's 8.0 s. The game stays in its loading state through that wait, and the simulation
+does not run (sampled from outside: no ticks until the load ends).
+
+**Design.**
+
+- The patch takes the read function (`0x594CE0`). For a file on disk or an archive entry that is
+  only read, it counts the small reads (64 bytes or less) in two spare bytes of the file object
+  (`+5`, `+6`; the game never uses `+5`-`+7`). At the 32nd it reads the whole file with one call,
+  closes the file or entry, and turns the object into kind 3 at the same position. A file whose
+  reader reads only a header, or reads in big blocks (music, speech), is left as it is.
+- Files over 32 MB stay as they are, and so do two kinds that must: the archives' own files
+  (opened at `0x59650E`, read by every entry) and movies, whose handle Bink reads directly
+  (`0x5951F0`, called at `0x6646DC`). Both are marked when they are opened.
+- The close function (`0x59516C`), which every open calls first, clears the two bytes.
+- The flames follow the real progress closely: the two multiplications in `0x4ADBFF` take the
+  patch's own constants instead of the game's shared ones (0.00025 at `0x4ADC30`, 0.01 at
+  `0x4ADC70`, which 185 other instructions use): at most 0.002 of the ring per ms (a whole ring
+  in 0.5 s), smoothed by 10% per frame. Nothing else reads the flames' progress
+  (`0x754408`-`0x754410`).
+- `[Game] FastLoading=1` (default) turns it on; `0` leaves loading as it was, for comparing.
+  The log says how long the database (`0x66B3B0`) and each map (`0x412ADF`) took to load, and
+  how many files were read whole, either way.
+
+**Files.** `mods/the-one-patch/src/loading.c` (new), `main.c`, `one_patch.h`,
+`TheOnePatch.ini`, `mod.json` (the fixes listed on the mod's page), the mod's `README.md` and
+`CHANGELOG.md`.
+
+**Checks.** The log lists every patch site applied. With `FastLoading` 1 and 0: the time to
+the main menu, a skirmish map's load and a saved game's load, from the log; with the faster
+flames, the game leaves its loading state as the log says the load ended. In game with it on:
+the intro movie and a mission cinematic play, music and speech play, a skirmish, a saved game
+and a campaign mission load and play.
+
+## Two crashes of the original game (The One Patch)
+
+**Status: In progress.** Built and checked outside the game (2026-11-29), in the same test
+program: both sites applied; the lookup answers none once the unit table is freed (the
+unpatched code returned a pointer into nothing), and the path check let the removal run for a
+waypoint ahead, the second and the last, and kept the path for the first and for one not ahead.
+In game (2026-11-29): skirmishes and a saved game play as before, and quitting to Windows from a
+running game seven times left no crash dump; neither guard had to step in. Still to do: a
+campaign mission, and in time the two guards' log lines in players' logs.
+
+**Goal.** The game writes a crash dump into its folder when it crashes. Seven dumps there show
+two crashes that happen without any mod. Stop both.
+
+**Why.**
+
+- **In missions** (two dumps, Siege of the Iron Hills): a unit's path is shortened by finding
+  the farthest waypoint it can walk to in a straight line (walking back from the end) and
+  removing the waypoints before it (`0x4303BE`). The removal loop (`0x4304E7`) walks forward
+  from the second waypoint until it meets the one found; in the dumps that one was not ahead of
+  it, so the loop ran off the end of the list and read a null node (`0x5301E4`). The list code
+  itself is correct, so why the found waypoint was not ahead is not known.
+- **On quitting** (one dump without mods, one with The One Patch): the shutdown (`0x402C27`)
+  frees the unit table (`0xBC2AE0`, in `0x402D97`) before it tears down a manager (`0xBC2948`,
+  in `0x402970`) whose objects still look units up by id. The lookup (`0x404482`) returns
+  id × 0xF70 + the table, which is now 0, and the caller reads that address (`0x404463`).
+
+**Design.**
+
+- At `0x4304D7`, before the removal, the patch walks forward from the second waypoint; when it
+  does not meet the found one, it skips the removal, as when no shortcut is found. Only a path
+  that would have crashed the game is treated differently, so replays and multiplayer stay in
+  step. The log says when this happens.
+- In the lookup, at `0x4044A0`: no unit (0) when the table is gone, which the callers already
+  handle. While a game runs the table always exists.
+- No setting: they are fixes.
+
+**Files.** `mods/the-one-patch/src/crashes.c` (new), `main.c`, `one_patch.h`, `mod.json`, the
+mod's `README.md` and `CHANGELOG.md`.
+
+**Checks.** The log lists both sites patched. Neither crash can be brought about on demand, so:
+a skirmish, a campaign mission and quitting to the desktop from a game work as before; the
+log notes it whenever the path guard skips a removal.
+
 ## Terrain drawn at the start of a game (The One Patch)
 
 **Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29: the ground
