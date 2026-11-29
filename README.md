@@ -92,10 +92,11 @@ next to it; nothing in the game folder is changed. The window is in English and 
 Russian edition of that build. Each patch checks the code it changes first and skips itself,
 with a line in the mod's log, when the executable is different.
 
-**Getting it.** Ready-made downloads will be on the
-[Releases](https://github.com/genikaro/war-of-the-ring-mod-manager/releases) page. Until then,
-build it from source (see [Building](#building)): `build\` then holds `ModManager.exe` and the
-`mods\` folder next to it, which is all a player needs.
+**Getting it.** Download the zip from the
+[Releases](https://github.com/genikaro/war-of-the-ring-mod-manager/releases) page, unzip it
+anywhere and start `ModManager.exe`; the folder holds the mod manager and its mods, and keeps
+their settings. The files are not signed, so Windows may say the publisher is unknown:
+**More info**, then **Run anyway**. To build it yourself, see [Building](#building).
 
 ## Status
 

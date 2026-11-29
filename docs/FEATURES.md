@@ -6,9 +6,9 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## Better health bars (The One Patch)
 
-**Status: In progress.** Built on 2026-11-29 and checked in game the same day at 1920 × 1080,
-in a running skirmish (Light against Dark) and in a new one on Хитрый Бильбо (Dark against the
-computer):
+**Status: In progress;** released in The One Patch 0.8.0 (2026-11-29), with the checks below
+still to do. Built on 2026-11-29 and checked in game the same day at 1920 × 1080, in a running
+skirmish (Light against Dark) and in a new one on Хитрый Бильбо (Dark against the computer):
 
 - Every setting at its default draws as the game: a unit's bar under its feet while the pointer
   is on it.
@@ -163,7 +163,7 @@ table) and `docs/CHANGELOG.md`.
 
 ## Keys on the Fate powers (The One Patch)
 
-**Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29.
+**Status: Done** (The One Patch 0.8.0, 2026-11-29). Checked in game on 2026-11-29.
 
 **Goal.** The Fate powers panel (opened with `` ` `` or its button) was left out of phase 2 of
 [HOTKEYS.md](../mods/the-one-patch/HOTKEYS.md): its buttons show no letter and their tooltips'
@@ -196,7 +196,7 @@ a power the player does not have shows no letter. The other panels' letters are 
 
 ## Dimming behind every in-game menu (The One Patch)
 
-**Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29 at 1920 ×
+**Status: Done** (The One Patch 0.8.0, 2026-11-29). Checked in game on 2026-11-29 at 1920 ×
 1080, in a skirmish on Хитрый Бильбо, with the game's own screenshots against one taken before
 any menu opened. Brightness at the left and right edges (outside the 4:3 area), where 1.00 is
 not dimmed: Esc menu 0.42 and 0.40, Load 0.42 and 0.41, Save (after its move) 0.42 and 0.40,
@@ -238,7 +238,7 @@ menu's screens keep their dark bars at the sides.
 
 ## Dropdown lists, and fewer labels
 
-**Status: Done** (in the mod manager's next release). Checked on 2026-11-29 with screenshots at
+**Status: Done** (mod manager 0.3.0, 2026-11-29). Checked on 2026-11-29 with screenshots at
 96 DPI, in English and Russian: both pages, the resolution list open (below its box) and
 scrolled with the wheel, picked with a click (`TheOnePatch.ini` got 1600 × 900) and with Enter,
 Down, Down, Enter (1366 × 768); Esc and a click outside close it, and that click does not reach
@@ -277,12 +277,14 @@ closing the list.
 
 ## Faster loading (The One Patch)
 
-**Status: In progress.** Built and checked outside the game (2026-11-29): a test program mapped
+**Status: In progress;** released in The One Patch 0.8.0 (2026-11-29), with the checks below
+still to do. Built and checked outside the game (2026-11-29): a test program mapped
 `Rings.exe`, loaded the patch and drove the game's own file functions on a test file. All four
 sites applied; reads, seeks, the end of the file, closing and reopening gave the file's exact
 bytes; a field-at-a-time reader was turned into memory at the 32nd read, a header reader, a
 block reader and a marked file were not. The game's reader went through the file 4 bytes at a
-time in 3 ms instead of 615 ms. Archive entries are not tested (that needs the game's archives).
+time in 3 ms instead of 615 ms. Archive entries are not tested (that needs the game's
+archives).
 
 In game (2026-11-29, 1920 × 1080; skirmish Light against Dark on Хитрый Бильбо, and one saved
 game): the intro movie plays, and the main menu, the skirmish and the saved game load and play;
@@ -361,11 +363,12 @@ and a campaign mission load and play.
 
 ## Two crashes of the original game (The One Patch)
 
-**Status: In progress.** Built and checked outside the game (2026-11-29), in the same test
-program: both sites applied; the lookup answers none once the unit table is freed (the
-unpatched code returned a pointer into nothing), and the path check let the removal run for a
-waypoint ahead, the second and the last, and kept the path for the first and for one not ahead.
-In game (2026-11-29): skirmishes and a saved game play as before, and quitting to Windows from a
+**Status: In progress;** released in The One Patch 0.8.0 (2026-11-29), with the checks below
+still to do. Built and checked outside the game (2026-11-29), in the same test program: both
+sites applied; the lookup answers none once the unit table is freed (the unpatched code
+returned a pointer into nothing), and the path check let the removal run for a waypoint ahead,
+the second and the last, and kept the path for the first and for one not ahead. In game
+(2026-11-29): skirmishes and a saved game play as before, and quitting to Windows from a
 running game seven times left no crash dump; neither guard had to step in. Still to do: a
 campaign mission, and in time the two guards' log lines in players' logs.
 
@@ -404,7 +407,7 @@ log notes it whenever the path guard skips a removal.
 
 ## Terrain drawn at the start of a game (The One Patch)
 
-**Status: Done** (in The One Patch's next release). Checked in game on 2026-11-29: the ground
+**Status: Done** (The One Patch 0.8.0, 2026-11-29). Checked in game on 2026-11-29: the ground
 reaches the screen's edges as soon as a game starts.
 
 **Goal.** When a game starts, the ground outside the old 4:3 area is missing at the sides of a
@@ -442,9 +445,10 @@ the Esc menu and a cutscene look as before. With `WidenView=0`, the ground is th
 
 ## Responsive orders (The One Patch)
 
-**Status: In progress.** Built and played in a skirmish (2026-11-29): orders feel immediate.
-The first build crashed on every start, because it carried out a turn while the map was still
-loading; the patch now takes over only when the turn timer starts the game. Still to do: the
+**Status: In progress;** released in The One Patch 0.8.0 (2026-11-29), with the checks below
+still to do. Built and played in a skirmish (2026-11-29): orders feel immediate. The first
+build crashed on every start, because it carried out a turn while the map was still loading;
+the patch now takes over only when the turn timer starts the game. Still to do: the
 measurement, saved games, a campaign mission, replays and a LAN game.
 
 **Goal.** In single player every order happens about half a second after it is given: a move,

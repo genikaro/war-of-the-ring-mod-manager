@@ -6,6 +6,8 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+## [0.3.0] - 2026-11-29
+
 ### Added
 
 - A mod's setting can be a list of choices, picked from a dropdown like the resolution. The One
