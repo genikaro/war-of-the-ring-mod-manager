@@ -44,8 +44,8 @@
     {
       "title": { "en": "Every key changeable", "ru": "Любые клавиши" },
       "text": {
-        "en": "All 204 keys the game lets you change, grouped by what they do, with search, warnings when two keys clash, Q W E R instead of F1-F4 (hero abilities and units) in one click and a cheat sheet to print. The keys apply to every profile.",
-        "ru": "Все 204 клавиши, которые игра позволяет менять, по группам, с поиском, предупреждением о конфликтах, Q W E R вместо F1-F4 (способности героев и войска) в один щелчок и шпаргалкой для печати. Клавиши действуют во всех профилях."
+        "en": "All 204 keys the game lets you change, grouped by what they do, with search, warnings when two keys clash, the Original and Grid presets in one click, import and export to a file, and a cheat sheet to print. The keys apply to every profile.",
+        "ru": "Все 204 клавиши, которые игра позволяет менять, по группам, с поиском, предупреждением о конфликтах, наборами «Как в игре» и «Сетка» в один щелчок, импортом и экспортом в файл и шпаргалкой для печати. Клавиши действуют во всех профилях."
       }
     },
     {

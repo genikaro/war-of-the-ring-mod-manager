@@ -5,12 +5,14 @@
  * hotkeys.json:
  *   settings     the file the keys are written to, in the mod's folder ("Hotkeys.ini")
  *   groups       [{"id", "name"}], in the order the editor lists them
- *   presets      [{"name", "keys": {"GUARD": "G", ...}}]; keys not listed get their default
+ *   presets      [{"name", "note", "keys": {"GUARD": "G", ...}}]; keys not listed get their
+ *                default; the note, if any, is said under the list when the preset is used
  *   keys         [{"id", "name", "group", "letter", "friends", "default", "label", "hint"}]
  *
  * Keys are written as in tools/dik.h ("Ctrl+Q", "NUMPAD5", "" for no key). Hotkeys.ini lists the
  * keys that differ from the defaults, under [Keys], in the order of hotkeys.json; The One Patch
- * writes the same file the same way when the game saves a profile's keys.
+ * writes the same file the same way when the game saves a profile's keys. Export writes the
+ * editor's keys to a file of the same format, and import reads one.
  *
  * Two keys may share a key only when each one's letter is in the other's friends (the game's
  * Hotkeys.lqr rule). The game's own defaults break it in a few places, so the editor asks
@@ -113,6 +115,7 @@ static int load_json(const WCHAR *path)
     for (const Json *p = presets ? presets->child : NULL; p && app.hk_preset_count < MAX_HK_PRESETS; p = p->next) {
         HkPreset *preset = &app.hk_presets[app.hk_preset_count];
         local_text(json_get(p, "name"), preset->name[0], preset->name[1], 64);
+        local_text(json_get(p, "note"), preset->note[0], preset->note[1], 160);
         preset->count = 0;
         const Json *list = json_get(p, "keys");
         for (const Json *m = list ? list->child : NULL; m && preset->count < MAX_HK_PRESET_KEYS; m = m->next) {
@@ -138,11 +141,11 @@ static int load_json(const WCHAR *path)
     return app.hk_count > 0;
 }
 
-/* Hotkeys.ini over the defaults. */
-static void load_ini(void)
+/* The [Keys] of a Hotkeys.ini over the keys as they are; the number of keys it set. */
+static int read_keys(const WCHAR *path)
 {
     static WCHAR section[32768];
-    int got = GetPrivateProfileSectionW(L"Keys", section, 32768, app.hk_ini);
+    int got = GetPrivateProfileSectionW(L"Keys", section, 32768, path), set = 0;
     for (WCHAR *line = section; line < section + got && *line; line += lstrlenW(line) + 1) {
         char text[160];
         int n = 0;
@@ -160,7 +163,17 @@ static void load_ini(void)
         if (index >= 0 && dik_parse(eq + 1, &code, &mods)) {
             app.hk[index].code = code;
             app.hk[index].mods = mods;
+            set++;
         }
+    }
+    return set;
+}
+
+static void reset_keys(void)
+{
+    for (int i = 0; i < app.hk_count; i++) {
+        app.hk[i].code = app.hk[i].def_code;
+        app.hk[i].mods = app.hk[i].def_mods;
     }
 }
 
@@ -232,31 +245,33 @@ int hk_open(const Mod *mod, const ModOption *option)
     app.hk_search[0] = 0;
     app.hk_note[0] = 0;
     app.hk_note_kind = STATUS_INFO;
-    app.hk_preset = app.hk_preset_count > 1 ? 1 : 0;
+    app.hk_has_custom = 0;
     if (!load_json(path)) {
         app.hk_count = app.hk_group_count = app.hk_preset_count = 0;
         str_copy(app.hk_note, T(T_HK_NO_DATA), 320);
         app.hk_note_kind = STATUS_WARN;
         return 0;
     }
-    app.hk_preset = app.hk_preset_count > 1 ? 1 : 0;
     WCHAR profile[64];
     if (path_is_file(app.hk_ini)) {
-        load_ini();
+        read_keys(app.hk_ini);
     } else if (load_profile(profile, 64)) {
         wsprintfW(app.hk_note, T(T_HK_FROM_PROFILE), profile);
     } else {
         str_copy(app.hk_note, T(T_HK_FROM_GAME), 320);
     }
+    if (hk_current_preset() == app.hk_preset_count)
+        hk_keep_custom();
     return 1;
 }
 
-int hk_save(void)
+/* The editor's keys in the format of Hotkeys.ini, under a first comment line of its own. */
+static int write_keys(const WCHAR *path, const char *first_line)
 {
     static char text[16384];
-    int n = wsprintfA(text, "; Keys for The One Patch, written by the mod manager and the game.\r\n"
+    int n = wsprintfA(text, "; %s\r\n"
                             "; Only keys that differ from the game's are listed; empty = no key.\r\n"
-                            "[Keys]\r\n");
+                            "[Keys]\r\n", first_line);
     for (int i = 0; i < app.hk_count && n < (int)sizeof text - 128; i++) {
         const Hotkey *h = &app.hk[i];
         if (h->code == h->def_code && (h->mods == h->def_mods || !h->code))
@@ -265,7 +280,7 @@ int hk_save(void)
         dik_format(h->code, h->mods, 0, key, sizeof key);
         n += wsprintfA(text + n, "%s=%s\r\n", h->name, key);
     }
-    HANDLE file = CreateFileW(app.hk_ini, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
     if (file == INVALID_HANDLE_VALUE)
         return 0;
     DWORD written;
@@ -274,18 +289,93 @@ int hk_save(void)
     return ok;
 }
 
+int hk_save(void)
+{
+    return write_keys(app.hk_ini, "Keys for The One Patch, written by the mod manager and the game.");
+}
+
+int hk_export(const WCHAR *path)
+{
+    return write_keys(path, "Keys for The One Patch, exported from the mod manager. Import them in its key editor.");
+}
+
+/* A file with a [Keys] section, even an empty one, is a keys file: every key goes back to the
+ * game's, then the file's are set. */
+int hk_import(const WCHAR *path)
+{
+    static WCHAR names[4096];
+    int got = GetPrivateProfileSectionNamesW(names, 4096, path), found = 0;
+    for (WCHAR *name = names; name < names + got && *name; name += lstrlenW(name) + 1)
+        if (str_same_i(name, L"Keys"))
+            found = 1;
+    if (!found)
+        return -1;
+    reset_keys();
+    return read_keys(path);
+}
+
 void hk_apply_preset(int preset)
 {
-    for (int i = 0; i < app.hk_count; i++) {
-        app.hk[i].code = app.hk[i].def_code;
-        app.hk[i].mods = app.hk[i].def_mods;
-    }
+    reset_keys();
     if (preset < 0 || preset >= app.hk_preset_count)
         return;
     const HkPreset *p = &app.hk_presets[preset];
     for (int k = 0; k < p->count; k++) {
         app.hk[p->key[k]].code = p->code[k];
         app.hk[p->key[k]].mods = p->mods[k];
+    }
+}
+
+/* A key's modifiers count only when it has a key, as in Hotkeys.ini. */
+static int same_key(int code, unsigned mods, int other_code, unsigned other_mods)
+{
+    return code == other_code && (!code || mods == other_mods);
+}
+
+static int preset_matches(int preset)
+{
+    static int code[MAX_HOTKEYS];
+    static unsigned mods[MAX_HOTKEYS];
+    for (int i = 0; i < app.hk_count; i++) {
+        code[i] = app.hk[i].def_code;
+        mods[i] = app.hk[i].def_mods;
+    }
+    const HkPreset *p = &app.hk_presets[preset];
+    for (int k = 0; k < p->count; k++) {
+        code[p->key[k]] = p->code[k];
+        mods[p->key[k]] = p->mods[k];
+    }
+    for (int i = 0; i < app.hk_count; i++)
+        if (!same_key(app.hk[i].code, app.hk[i].mods, code[i], mods[i]))
+            return 0;
+    return 1;
+}
+
+/* Worked out from the keys each time, so any change to a key shows at once as Custom. */
+int hk_current_preset(void)
+{
+    for (int p = 0; p < app.hk_preset_count; p++)
+        if (preset_matches(p))
+            return p;
+    return app.hk_preset_count;
+}
+
+void hk_keep_custom(void)
+{
+    for (int i = 0; i < app.hk_count; i++) {
+        app.hk_custom_code[i] = app.hk[i].code;
+        app.hk_custom_mods[i] = app.hk[i].mods;
+    }
+    app.hk_has_custom = 1;
+}
+
+void hk_restore_custom(void)
+{
+    if (!app.hk_has_custom)
+        return;
+    for (int i = 0; i < app.hk_count; i++) {
+        app.hk[i].code = app.hk_custom_code[i];
+        app.hk[i].mods = app.hk_custom_mods[i];
     }
 }
 

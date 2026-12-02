@@ -249,12 +249,21 @@ static void settings_defaults(void)
 /* ---- Dropdown lists: a resolution, a choice and the key editor's preset -------------------- */
 
 /* The list opens with the current entry highlighted, in the middle of the rows shown. */
+static void hotkeys_preset(int entry);
+
+/* The key editor's presets, then Custom when the keys are the player's own or were. */
+static int preset_entries(void)
+{
+    int custom = app.hk_has_custom || hk_current_preset() == app.hk_preset_count;
+    return app.hk_preset_count + custom;
+}
+
 static void open_drop(int id, int param)
 {
     app.drop_id = id;
     app.drop_param = param;
     const ModOption *option = id == ID_CHOICE ? &app.mods[app.page].options[param] : NULL;
-    app.drop_count = !option                          ? app.hk_preset_count
+    app.drop_count = !option                          ? preset_entries()
                      : option->type == OPTION_CHOICE ? option->choice_count
                                                      : app.mode_count;
     app.drop_hot = ui_drop_current();
@@ -275,7 +284,7 @@ static void drop_pick(int i)
         }
         save_option(app.drop_param);
     } else if (app.drop_id == ID_HK_PRESET) {
-        app.hk_preset = i;
+        hotkeys_preset(i);
     }
     app.drop_id = ID_NONE;
 }
@@ -329,10 +338,15 @@ static void drop_key(WPARAM key)
 
 /* ---- The key editor ------------------------------------------------------------------------ */
 
+/* The note under the list says what the last preset, import or export did; once a key is
+ * changed by hand that is no longer so, and the note goes (key_edited). */
+static int action_note;
+
 static void open_hotkeys(int o)
 {
     const Mod *mod = &app.mods[app.page];
     app.hk_option = o;
+    action_note = 0;
     hk_open(mod, &mod->options[o]);
     open_overlay(OVERLAY_HOTKEYS);
     app.focus_id = ID_HK_SEARCH;
@@ -357,6 +371,87 @@ static void hotkeys_save(void)
     app.hk_note_kind = STATUS_ERROR;
 }
 
+/* A pick in the preset list takes effect at once. Leaving the player's own keys keeps them, so
+ * the list's Custom entry brings them back. */
+static void hotkeys_preset(int entry)
+{
+    int now = hk_current_preset();
+    if (entry == now)
+        return;
+    if (now == app.hk_preset_count)
+        hk_keep_custom();
+    app.hk_capture = app.hk_pending = -1;
+    action_note = 1;
+    if (entry >= app.hk_preset_count) {
+        hk_restore_custom();
+        str_copy(app.hk_note, T(T_HK_CUSTOM_BACK), 320);
+        app.hk_note_kind = STATUS_INFO;
+        return;
+    }
+    const HkPreset *preset = &app.hk_presets[entry];
+    hk_apply_preset(entry);
+    wsprintfW(app.hk_note, T(T_HK_PRESET_DONE), LOCAL(preset->name));
+    if (LOCAL(preset->note)[0]) {
+        str_append(app.hk_note, L" ", 320);
+        str_append(app.hk_note, LOCAL(preset->note), 320);
+    }
+    app.hk_note_kind = STATUS_INFO;
+}
+
+static void key_edited(void)
+{
+    if (action_note)
+        app.hk_note[0] = 0;
+    action_note = 0;
+}
+
+/* A file's name without its folder, short enough for the note under the list. */
+static void file_name(const WCHAR *path, WCHAR *out, int cap)
+{
+    const WCHAR *name = path;
+    for (const WCHAR *c = path; *c; c++)
+        if (*c == '\\' || *c == '/')
+            name = c + 1;
+    str_copy(out, name, cap);
+}
+
+/* Import and export go through the Windows file dialogs; like a preset, an import reaches the
+ * game only when the keys are saved. */
+static void hotkeys_import(void)
+{
+    WCHAR path[MAX_PATH], name[96];
+    app.hk_capture = app.hk_pending = -1;
+    if (!shell_pick_file(app.window, 0, T(T_HK_FILE_TYPE), L"ini", NULL, path))
+        return;
+    file_name(path, name, 96);
+    action_note = 1;
+    int set = hk_import(path);
+    if (set < 0) {
+        wsprintfW(app.hk_note, T(T_HK_IMPORT_FAILED), name);
+        app.hk_note_kind = STATUS_WARN;
+        return;
+    }
+    wsprintfW(app.hk_note, T(T_HK_IMPORTED), name, set);
+    app.hk_note_kind = STATUS_INFO;
+}
+
+static void hotkeys_export(void)
+{
+    WCHAR path[MAX_PATH], name[96];
+    app.hk_capture = app.hk_pending = -1;
+    if (!shell_pick_file(app.window, 1, T(T_HK_FILE_TYPE), L"ini", L"Hotkeys.ini", path))
+        return;
+    action_note = 1;
+    if (!hk_export(path)) {
+        wsprintfW(app.hk_note, T(T_HK_EXPORT_FAILED), path);
+        app.hk_note_kind = STATUS_ERROR;
+        return;
+    }
+    file_name(path, name, 96);
+    wsprintfW(app.hk_note, T(T_HK_EXPORTED), name);
+    app.hk_note_kind = STATUS_INFO;
+}
+
 /* A key was pressed for the key being set: take it, or ask when another key is in the way. */
 static void hotkey_pressed(int code, unsigned mods)
 {
@@ -376,6 +471,7 @@ static void hotkey_pressed(int code, unsigned mods)
     }
     app.hk[i].code = code;
     app.hk[i].mods = mods;
+    key_edited();
 }
 
 /* ID_HK_SWAP, ID_HK_TAKE or ID_HK_KEEP: what to do with the key in the way. */
@@ -394,6 +490,7 @@ static void hotkey_decide(int how)
     app.focus_id = ID_HK_KEY;
     app.focus_param = app.hk_pending;
     app.hk_pending = -1;
+    key_edited();
 }
 
 /* WM_KEYDOWN / WM_SYSKEYDOWN while a key is being set. */
@@ -592,6 +689,12 @@ static void activate(int id, int param)
     case ID_HK_SHEET:
         hk_cheat_sheet();
         break;
+    case ID_HK_IMPORT:
+        hotkeys_import();
+        break;
+    case ID_HK_EXPORT:
+        hotkeys_export();
+        break;
     case ID_HK_KEY:
         app.hk_capture = param;
         app.hk_pending = -1;
@@ -599,21 +702,18 @@ static void activate(int id, int param)
     case ID_HK_RESET:
         app.hk[param].code = app.hk[param].def_code;
         app.hk[param].mods = app.hk[param].def_mods;
+        key_edited();
         break;
     case ID_HK_CLEAR:
         app.hk[param].code = 0;
         app.hk[param].mods = 0;
+        key_edited();
         break;
     case ID_HK_SWAP:
     case ID_HK_TAKE:
     case ID_HK_KEEP:
         if (app.hk_pending >= 0)
             hotkey_decide(id);
-        break;
-    case ID_HK_APPLY:
-        hk_apply_preset(app.hk_preset);
-        wsprintfW(app.hk_note, T(T_HK_PRESET_DONE), LOCAL(app.hk_presets[app.hk_preset].name));
-        app.hk_note_kind = STATUS_INFO;
         break;
     }
     redraw();

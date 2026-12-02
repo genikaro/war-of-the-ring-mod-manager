@@ -75,4 +75,5 @@ lstrlenW@4
 FindFirstFileExW@24
 GetPrivateProfileSectionA@16
 GetPrivateProfileSectionW@16
+GetPrivateProfileSectionNamesW@12
 CompareFileTime@8

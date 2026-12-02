@@ -379,17 +379,40 @@ static void link(HDC dc, const Item *it, const WCHAR *label)
         link_at(dc, it, it->rect, label);
 }
 
+/* A glyph with its ink in the middle of the box. Marlett's check mark sits low and to the left
+ * of its cell, so centering the cell (DT_CENTER | DT_VCENTER) leaves it off center in a box. */
+static void glyph_centered(HDC dc, HFONT f, COLORREF color, WCHAR ch, RECT box)
+{
+    static const MAT2 identity = {{0, 1}, {0, 0}, {0, 0}, {0, 1}};
+    WCHAR s[2] = {ch, 0};
+    GLYPHMETRICS gm;
+    TEXTMETRICW tm;
+    SelectObject(dc, f);
+    if (GetGlyphOutlineW(dc, ch, GGO_METRICS, &gm, 0, NULL, &identity) == GDI_ERROR || !GetTextMetricsW(dc, &tm)) {
+        text(dc, f, color, s, box, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        return;
+    }
+    /* The ink starts gmptGlyphOrigin.x right of the pen and its top is gmptGlyphOrigin.y above
+     * the baseline, which is tmAscent below the top of the line. An odd pixel goes below the
+     * ink: the check's top row is the faint tip of its arm. */
+    int x = (box.left + box.right - (int)gm.gmBlackBoxX) / 2 - gm.gmptGlyphOrigin.x;
+    int y = (box.top + box.bottom - (int)gm.gmBlackBoxY) / 2 - tm.tmAscent + gm.gmptGlyphOrigin.y;
+    RECT r = {x, y, x + tm.tmMaxCharWidth * 2, y + tm.tmHeight};
+    SetTextColor(dc, color);
+    DrawTextW(dc, s, 1, &r, DT_LEFT | DT_TOP | DT_SINGLELINE | DT_NOPREFIX | DT_NOCLIP);
+}
+
 static void checkbox(HDC dc, RECT box, int checked, int hot, int disabled)
 {
     if (checked && !disabled) {
         gradient(dc, box, HEX(0xEAD199), HEX(0xB8954F));
         frame(dc, box, hot ? C_CREAM : C_GOLD);
-        text(dc, f_check, HEX(0x1A1408), L"a", box, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+        glyph_centered(dc, f_check, HEX(0x1A1408), L'a', box);
     } else {
         fill(dc, box, HEX(0x0A0D11));
         frame(dc, box, disabled ? HEX(0x3A3C40) : hot ? C_CREAM : C_GOLD_MID);
         if (checked)
-            text(dc, f_check, HEX(0x55585D), L"a", box, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+            glyph_centered(dc, f_check, HEX(0x55585D), L'a', box);
     }
 }
 
@@ -702,14 +725,21 @@ void ui_reveal(int id, int param)
         app.page_scroll = bottom + S(8) - view;
 }
 
-static RECT sheet_rect(int top)
+/* The key editor's links right of its title, in this order. */
+static const int header_links[] = {T_HK_SHEET, T_HK_IMPORT, T_HK_EXPORT};
+
+static RECT header_link_rect(int top, int n)
 {
     RECT title = L(HK_L + 20, top + 12, HK_L + 20, top + 42);
-    title.right = title.left + text_width(measure(), f_panel_title, T(T_HK_TITLE));
-    RECT r = link_rect(0, top + 17, T(T_HK_SHEET));
-    int width = r.right - r.left;
-    r.left = title.right + S(18);
-    r.right = r.left + width;
+    int left = title.left + text_width(measure(), f_panel_title, T(T_HK_TITLE));
+    RECT r = {0, 0, 0, 0};
+    for (int i = 0; i <= n; i++) {
+        r = link_rect(0, top + 17, T(header_links[i]));
+        int width = r.right - r.left;
+        r.left = left + S(18);
+        r.right = r.left + width;
+        left = r.right;
+    }
     return r;
 }
 
@@ -781,7 +811,10 @@ static void layout_hotkeys(void)
     hotkey_rows();
     app.hk_list = L(HK_L + 12, HK_LIST_TOP, HK_R - 12, HK_LIST_BOTTOM);
     add(ID_PANEL, 0, L(HK_L, HK_TOP, HK_R, HK_BOTTOM), 0);
-    add(ID_HK_SHEET, 0, sheet_rect(HK_TOP), app.hk_count ? ITEM_FOCUSABLE : ITEM_DISABLED);
+    int ready = app.hk_count ? ITEM_FOCUSABLE : ITEM_DISABLED;
+    add(ID_HK_SHEET, 0, header_link_rect(HK_TOP, 0), ready);
+    add(ID_HK_IMPORT, 0, header_link_rect(HK_TOP, 1), ready);
+    add(ID_HK_EXPORT, 0, header_link_rect(HK_TOP, 2), ready);
     add(ID_HK_SEARCH, 0, L(HK_R - 268, HK_TOP + 14, HK_R - 16, HK_TOP + 42), ITEM_FOCUSABLE);
     for (int r = 0; r < app.hk_row_count; r++) {
         int i = app.hk_row_key[r], top = HK_LIST_TOP + app.hk_row_top[r] - app.hk_scroll;
@@ -802,7 +835,6 @@ static void layout_hotkeys(void)
     }
     int foot = HK_BOTTOM - 48, flags = app.hk_preset_count ? 0 : ITEM_DISABLED;
     add(ID_HK_PRESET, 0, L(x, foot, x + 256, foot + 34), ITEM_FOCUSABLE | flags);
-    add(ID_HK_APPLY, 0, L(x + 264, foot, x + 354, foot + 34), ITEM_FOCUSABLE | flags);
     add(ID_CANCEL, 0, L(HK_R - 16 - 100 - 8 - 100, foot, HK_R - 16 - 100 - 8, foot + 34), ITEM_FOCUSABLE);
     add(ID_SAVE, 0, L(HK_R - 16 - 100, foot, HK_R - 16, foot + 34), ITEM_FOCUSABLE | (app.hk_count ? 0 : ITEM_DISABLED));
 }
@@ -943,13 +975,16 @@ static void nav_row(HDC dc, RECT r, int selected, int hot)
 
 static void paint_sidebar(HDC dc)
 {
-    RECT title = L(10, 26, SB, 56);
-    title.left += S(2);
-    SetTextCharacterExtra(dc, S(2));
-    text(dc, f_logo, C_GOLD, T(T_TITLE), title, DT_CENTER | DT_VCENTER | DT_SINGLELINE);
+    /* The title is letter-spaced, which DrawText leaves out when it centers a line, so it is
+     * placed by its spaced width over the same middle as the subtitle and the ornament. */
+    const WCHAR *name = T(T_TITLE);
+    int mid = S((10 + SB) / 2), spacing = S(2), y = S(94);
+    int width = text_width(dc, f_logo, name) + spacing * (lstrlenW(name) - 1);
+    RECT title = {mid - width / 2, S(26), S(SB), S(56)};
+    SetTextCharacterExtra(dc, spacing);
+    text(dc, f_logo, C_GOLD, name, title, DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     SetTextCharacterExtra(dc, 0);
     text(dc, f_subtitle, C_DIM, T(T_SUBTITLE), L(10, 56, SB, 80), DT_CENTER | DT_VCENTER | DT_SINGLELINE);
-    int mid = S((10 + SB) / 2), y = S(94);
     hline(dc, S(44), y, S(SB - 34), C_GOLD_DARK);
     diamond(dc, S(44), y, S(3), C_GOLD_MID);
     diamond(dc, S(SB - 34), y, S(3), C_GOLD_MID);
@@ -1266,6 +1301,12 @@ static int key_changed(const Hotkey *h)
     return h->code != h->def_code || (h->code && h->mods != h->def_mods);
 }
 
+/* An entry of the preset list: a preset, or after them Custom, the player's own keys. */
+static const WCHAR *preset_name(int n)
+{
+    return n < app.hk_preset_count ? LOCAL(app.hk_presets[n].name) : T(T_HK_CUSTOM);
+}
+
 static void paint_hotkey_row(HDC dc, int i, int top)
 {
     const Hotkey *h = &app.hk[i];
@@ -1364,6 +1405,8 @@ static void paint_hotkeys(HDC dc)
     ornate(dc, L(HK_L, HK_TOP, HK_R, HK_BOTTOM), C_OVERLAY);
     text(dc, f_panel_title, C_GOLD, T(T_HK_TITLE), L(HK_L + 20, HK_TOP + 12, HK_R - 280, HK_TOP + 42), DT_LEFT | DT_VCENTER | DT_SINGLELINE);
     link(dc, item(ID_HK_SHEET, 0), T(T_HK_SHEET));
+    link(dc, item(ID_HK_IMPORT, 0), T(T_HK_IMPORT));
+    link(dc, item(ID_HK_EXPORT, 0), T(T_HK_EXPORT));
 
     const Item *search = item(ID_HK_SEARCH, 0);
     int focused = app.focus_id == ID_HK_SEARCH;
@@ -1424,8 +1467,7 @@ static void paint_hotkeys(HDC dc)
     button(dc, item(ID_HK_KEEP, 0), T(T_HK_KEEP), 0, f_button);
 
     const Item *preset = item(ID_HK_PRESET, 0);
-    dropdown_at(dc, preset, preset->rect, app.hk_preset_count ? LOCAL(app.hk_presets[app.hk_preset].name) : L"", f_small);
-    button(dc, item(ID_HK_APPLY, 0), T(T_HK_APPLY), 0, f_button);
+    dropdown_at(dc, preset, preset->rect, app.hk_preset_count ? preset_name(hk_current_preset()) : L"", f_small);
     button(dc, item(ID_CANCEL, 0), T(T_CANCEL), 0, f_button);
     button(dc, item(ID_SAVE, 0), T(T_SAVE), 1, f_button);
 }
@@ -1441,7 +1483,7 @@ static const ModOption *drop_option(void)
 int ui_drop_current(void)
 {
     if (app.drop_id == ID_HK_PRESET)
-        return app.hk_preset;
+        return hk_current_preset();
     if (drop_option()->type == OPTION_CHOICE) {
         int i = option_choice(drop_option(), app.value_a[app.drop_param]);
         return i < 0 ? 0 : i;
@@ -1480,7 +1522,7 @@ static void paint_drop(HDC dc)
         else if (app.drop_id == ID_CHOICE)
             resolution_text(app.mode_w[n], app.mode_h[n], value);
         else
-            str_copy(value, LOCAL(app.hk_presets[n].name), 96);
+            str_copy(value, preset_name(n), 96);
         RECT field = {row.left + S(12), row.top, row.right - S(8), row.bottom};
         text(dc, f, lit || n == current ? C_CREAM : C_DIM, value, field, DT_LEFT | DT_VCENTER | DT_SINGLELINE | DT_END_ELLIPSIS);
     }

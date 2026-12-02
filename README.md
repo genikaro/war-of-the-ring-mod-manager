@@ -58,7 +58,8 @@ show, where and in which color: here above, in the player's color, and as wide a
 - **Responsive orders:** in single player, units act on an order within 0.2 s instead of
   0.4-0.6 s later, as if over a slow connection.
 - **Every key changeable:** all 204 keys the game lets you change, grouped, with search, clash
-  warnings, **Q W E R instead of F1-F4** in one click and a cheat sheet to print.
+  warnings, the **Original** and **Grid** presets in one click, import and export to a file, and
+  a cheat sheet to print.
 - **Keys on buttons and in tooltips**, so the keys are easy to learn.
 - **Health bars your way:** when they show, under or above, by health or in the player's
   color, fitted to each building.
@@ -173,8 +174,9 @@ To have your mod included in the mod manager's build, open a pull request that a
 - the source in `src/`. `build.ps1` builds every `mods/<mod>/src/*.c` into
   `build/mods/<mod>/` with the same freestanding 32-bit gcc as everything else, with no C
   runtime (`tools/crt.c` and the import libraries made from `tools/imports/*.def` cover the
-  rest), and copies the mod's `.ini` and `.json` files beside the DLL. Check that
-  `./build.ps1` builds it;
+  rest), and copies the mod's `.json` files beside the DLL. The `.ini` is copied only the
+  first time: after that it holds the player's settings, and a build only adds the settings it
+  lacks, with their defaults. Check that `./build.ps1` builds it;
 - a `README.md` (what it does, its settings, how it works) and a `CHANGELOG.md`;
 - no files or content from the game.
 
@@ -193,6 +195,9 @@ code with `-m32` because the binaries use no C runtime and their import librarie
 ```powershell
 ./build.ps1
 ```
+
+A build keeps the settings in `build\mods\<mod>\<mod>.ini`, so what you set in the mod manager
+survives rebuilding and `run.ps1`; delete that file to get the defaults back.
 
 ## Running
 

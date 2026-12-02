@@ -88,12 +88,16 @@ game lets players change, in 30 groups (camera, unit orders, hero abilities, eac
 English or Russian, with a line on what each does and a search by action or by key. Click a row
 and press the new key. When two keys would clash by the game's rules, it names the other key
 and offers to swap, take the key or keep both; keys that already clash are shown in amber,
-including five clashes in the game's own defaults. **Q W E R instead of F1-F4** is one click:
-hero abilities and the units buildings train move from `F1`-`F4` to `Q W E R`, with the keys
-this displaces moved to free ones; **The game's keys** resets everything. A
-cheat sheet page lists every key to print. The keys are saved in `Hotkeys.ini` and apply to
-every profile; without that file each profile keeps its own keys, as without the patch. A
-change made in the game's own key screen is written back to `Hotkeys.ini`.
+including five clashes in the game's own defaults. Two presets are one click each:
+**Original** puts every key back to the game's, and **Grid** gives each button the key of its
+place on the panel: `Q W E R` / `A S D F` / `Z X C V` on the action panel (training, research,
+hero abilities, Hold ground `X`, Guard `C`, Patrol `V`) and `Q W E R T Y U` / `A S D F G H J`
+on the workers' build page. A preset takes effect as soon as it is picked; keys that match no
+preset show as **Custom**, which also brings your own keys back after trying a preset.
+**Export…** writes the keys to a file to share or keep, and
+**Import…** reads one back. A cheat sheet page lists every key to print. The keys are saved in
+`Hotkeys.ini` and apply to every profile; without that file each profile keeps its own keys, as
+without the patch. A change made in the game's own key screen is written back to `Hotkeys.ini`.
 
 **Tooltips say which key presses the button.** The title of a button's tooltip ends with its
 key, for example «Гондорский мечник (F1)» or «Патрулирование (T)»: units to train or summon,

@@ -10,6 +10,29 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 - The English `Rings.exe` 1.01.0011, without the widescreen fix, is a known build: the game page
   shows its version instead of calling it untested.
+- The key editor's **Import…** and **Export…**, beside **Cheat sheet**: export writes the keys
+  to a file in the format of `Hotkeys.ini`, to share or keep; import reads such a file over the
+  game's keys, and the keys reach the game when saved.
+- A key preset can carry a note, shown under the list when it is picked.
+- **Custom** in the key editor's preset list: it shows when the keys match no preset (a key
+  changed by hand, an import, a profile's own keys), and picking it brings back the player's own
+  keys after a preset replaced them.
+
+### Changed
+
+- A preset in the key editor takes effect as soon as it is picked, and the list shows its keys
+  at once; the **Use** button is gone.
+
+### Fixed
+
+- The check mark in the mod's tick box sat low and to the left; it is now in the middle of the
+  box.
+- The sidebar's title, **War of the Ring**, sat about 15 pixels right of the line under it and
+  touched the divider; its letter spacing was left out when it was centered.
+- Settings changed on a mod's page went back to the defaults whenever the mod manager was built
+  from source, which `run.ps1` does before starting the game: `build.ps1` copied each mod's
+  default `.ini` over the one in `build/`. It now keeps that file and only adds the settings it
+  lacks. (The mod manager itself always wrote each change at once.)
 
 ## [0.3.0] - 2026-11-29
 

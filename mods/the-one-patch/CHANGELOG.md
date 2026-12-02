@@ -4,6 +4,21 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+### Added
+
+- The key editor's **Grid** preset: every button gets the key of its place on the panel.
+  Training, research and hero abilities sit on `Q W E R` / `A S D F`, a unit's Hold ground,
+  Guard and Patrol on `X C V`, Everyone out on `X` and Upgrade on `C`, and the workers' build page
+  on `Q W E R T Y U` (first row) and `A S D F G H J` (second row). Enter a building moves to `B`.
+  Hero abilities and the held `A` and `S` share keys with the build page on purpose; with
+  workers selected those keys build (`hotkeys.json`).
+
+### Changed
+
+- The key editor's presets are **Original** (the game's keys, until now **The game's keys**)
+  and **Grid**; **Q W E R instead of F1-F4** is gone, since Grid puts the same keys on `Q W E R`
+  and the rest of the panels on the grid too (`hotkeys.json`).
+
 ## [0.8.0] - 2026-11-29
 
 ### Added

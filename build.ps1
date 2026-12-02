@@ -67,6 +67,37 @@ $sources = @(Get-ChildItem $launcher -Filter *.c | ForEach-Object FullName) + $l
 Build-Binary 'launcher' $sources (Join-Path $build 'ModManager.exe') `
     @('--subsystem', 'windows', '-e', '_start', '--stack', '0x100000,0x100000') @($resources)
 
+# A mod's .ini in build/ holds the player's settings: the mod manager writes each change there
+# at once. So a build copies the defaults only when there is no .ini yet; otherwise it keeps the
+# player's values and adds the settings the file lacks, each at the end of its section.
+function Merge-Settings([string]$From, [string]$To) {
+    if (-not (Test-Path $To)) { Copy-Item $From $To; return }
+    $lines = [Collections.Generic.List[string]]::new([string[]]@(Get-Content $To))
+    $have = @{}; $last = @{}; $section = ''
+    for ($i = 0; $i -lt $lines.Count; $i++) {
+        if ($lines[$i] -match '^\s*\[(.+?)\]') { $section = $Matches[1]; $last[$section] = $i }
+        elseif ($lines[$i] -match '^\s*([^;\s][^=]*?)\s*=') { $have["$section|$($Matches[1])"] = $true; $last[$section] = $i }
+    }
+    $missing = [ordered]@{}; $section = ''
+    foreach ($line in Get-Content $From) {
+        if ($line -match '^\s*\[(.+?)\]') { $section = $Matches[1] }
+        elseif ($line -match '^\s*([^;\s][^=]*?)\s*=' -and -not $have["$section|$($Matches[1])"]) {
+            if (-not $missing.Contains($section)) { $missing[$section] = [Collections.Generic.List[string]]::new() }
+            $missing[$section].Add($line.Trim())
+        }
+    }
+    if ($missing.Count -eq 0) { return }
+    # Into the sections the file has, from the bottom up so the line numbers hold; new sections last.
+    foreach ($s in @($missing.Keys | Where-Object { $last.Contains($_) } | Sort-Object { $last[$_] } -Descending)) {
+        $lines.InsertRange($last[$s] + 1, $missing[$s])
+    }
+    foreach ($s in @($missing.Keys | Where-Object { -not $last.Contains($_) })) {
+        $lines.Add(''); $lines.Add("[$s]"); $lines.AddRange($missing[$s])
+    }
+    Set-Content -Path $To -Value $lines -Encoding Ascii
+    Write-Host "added to ${To}: $(@($missing.Values | ForEach-Object { $_ }) -join ', ')"
+}
+
 # Each mod folder with a src/ folder builds into build/mods/<mod>/, with its .ini beside it.
 foreach ($mod in Get-ChildItem (Join-Path $root 'mods') -Directory) {
     $src = Join-Path $mod.FullName 'src'
@@ -77,6 +108,7 @@ foreach ($mod in Get-ChildItem (Join-Path $root 'mods') -Directory) {
     Build-Binary $mod.Name $sources (Join-Path $dest $manifest.dll) `
         @('--shared', '-e', '_DllMain@12', '--image-base', '0x6A000000')
     foreach ($extra in Get-ChildItem $mod.FullName -File | Where-Object { $_.Extension -in '.ini', '.json' }) {
-        Copy-Item $extra.FullName $dest -Force
+        if ($extra.Extension -eq '.ini') { Merge-Settings $extra.FullName (Join-Path $dest $extra.Name) }
+        else { Copy-Item $extra.FullName $dest -Force }
     }
 }

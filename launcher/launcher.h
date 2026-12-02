@@ -41,8 +41,10 @@ enum {
     T_NEED_GAME, T_RUNNING, T_ERR_NO_GAME, T_ERR_START, T_ERR_PREPARE, T_ERR_MOD,
     T_CHANGE_KEYS, T_HK_TITLE, T_HK_HELP, T_HK_SEARCH, T_HK_SHEET, T_HK_NONE, T_HK_PRESS,
     T_HK_TAKEN, T_HK_SWAP, T_HK_TAKE, T_HK_KEEP, T_HK_CLASH, T_HK_FROM_PROFILE, T_HK_FROM_GAME,
-    T_HK_NO_DATA, T_HK_NO_MATCH, T_HK_APPLY, T_HK_PRESET_DONE, T_HK_RESET_KEY, T_HK_CLEAR_KEY,
+    T_HK_NO_DATA, T_HK_NO_MATCH, T_HK_PRESET_DONE, T_HK_RESET_KEY, T_HK_CLEAR_KEY,
     T_HK_SHEET_TITLE, T_HK_SHEET_NOTE, T_HK_SAVE_FAILED,
+    T_HK_IMPORT, T_HK_EXPORT, T_HK_FILE_TYPE, T_HK_IMPORTED, T_HK_IMPORT_FAILED, T_HK_EXPORTED,
+    T_HK_EXPORT_FAILED, T_HK_CUSTOM, T_HK_CUSTOM_BACK,
     T_COUNT
 };
 
@@ -121,7 +123,7 @@ int option_choice(const ModOption *option, int value);     /* the entry with thi
 #define MAX_HOTKEYS 240
 #define MAX_HK_GROUPS 40
 #define MAX_HK_PRESETS 4
-#define MAX_HK_PRESET_KEYS 48
+#define MAX_HK_PRESET_KEYS 96
 #define MAX_HK_ROWS 288
 
 typedef struct {
@@ -134,6 +136,7 @@ typedef struct {
 
 typedef struct {
     WCHAR name[LANGS][64];
+    WCHAR note[LANGS][160];         /* said under the list when it is used, "" for nothing */
     int count;
     short key[MAX_HK_PRESET_KEYS];  /* index into the hotkeys */
     int code[MAX_HK_PRESET_KEYS];
@@ -142,7 +145,12 @@ typedef struct {
 
 int hk_open(const Mod *mod, const ModOption *option);      /* 0 when hotkeys.json is missing or broken */
 int hk_save(void);
+int hk_export(const WCHAR *path);                           /* 0 when the file could not be written */
+int hk_import(const WCHAR *path);                           /* the keys it set, or -1 if it is no keys file */
 void hk_apply_preset(int preset);
+int hk_current_preset(void);    /* the preset the keys are now, or hk_preset_count: the player's own */
+void hk_keep_custom(void);      /* remembers the keys as the player's own (the Custom entry) */
+void hk_restore_custom(void);
 int hk_conflict(int index, int code, unsigned mods);        /* a key that may not share these, or -1 */
 int hk_clashes(int index);                                  /* a key it shares its key with against the rules, or -1 */
 void hk_key_text(int code, unsigned mods, WCHAR *out, int cap);
@@ -163,6 +171,9 @@ int game_running(void);
 /* ---- Shell (shell.c) -------------------------------------------------------------------- */
 
 int shell_pick_folder(HWND owner, const WCHAR *title, const WCHAR *start, WCHAR *out);
+/* A file to open, or with save a file to write (name: the one suggested); type is the label of
+ * the extension's filter, ext the extension without the dot. */
+int shell_pick_file(HWND owner, int save, const WCHAR *type, const WCHAR *ext, const WCHAR *name, WCHAR *out);
 int shell_resolve_link(const WCHAR *link, WCHAR *out);
 void shell_open(const WCHAR *path);
 
@@ -178,7 +189,7 @@ enum {
     ID_INSTALL, ID_BROWSE, ID_CANCEL,
     ID_MOD_ENABLE, ID_MOD_FOLDER, ID_TOGGLE, ID_CHOICE, ID_DEFAULTS, ID_SAVE,
     ID_HK_OPEN, ID_HK_SEARCH, ID_HK_SHEET, ID_HK_KEY, ID_HK_RESET, ID_HK_CLEAR,
-    ID_HK_SWAP, ID_HK_TAKE, ID_HK_KEEP, ID_HK_PRESET, ID_HK_APPLY,
+    ID_HK_SWAP, ID_HK_TAKE, ID_HK_KEEP, ID_HK_PRESET, ID_HK_IMPORT, ID_HK_EXPORT,
     ID_DROP_BACK, ID_DROP_ITEM
 };
 
@@ -231,7 +242,11 @@ typedef struct {
 
     /* The key editor (OVERLAY_HOTKEYS), opened from a mod's settings. */
     Hotkey hk[MAX_HOTKEYS];
-    int hk_count, hk_group_count, hk_preset_count, hk_preset;
+    int hk_count, hk_group_count, hk_preset_count;
+    /* The player's own keys, kept when a preset replaces them, so the Custom entry of the preset
+     * list can bring them back; hk_has_custom is 0 until there are any. */
+    int hk_custom_code[MAX_HOTKEYS], hk_has_custom;
+    unsigned hk_custom_mods[MAX_HOTKEYS];
     WCHAR hk_group[MAX_HK_GROUPS][LANGS][64];
     HkPreset hk_presets[MAX_HK_PRESETS];
     WCHAR hk_ini[MAX_PATH], hk_sheet[MAX_PATH], hk_note[320], hk_search[48];

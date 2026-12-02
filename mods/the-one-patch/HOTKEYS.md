@@ -6,7 +6,8 @@ tooltips show the key after the name (0.5.0, checked in game); letters on the bu
 buttons and on ability buttons (0.6.0) are checked in game; keys in ability tooltips are built
 but not checked on their own; letters on unit and worker orders and on the worker build page
 (0.7.0) are checked on the Light side. Letters and tooltip keys on the Fate powers are checked in
-game (2026-11-29). Phase 3 is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
+game (2026-11-29). Of phase 3, grid keys are built as the **Grid** preset (2026-12-02, checked
+in the mod manager, not yet in game); the rest is a proposal. The addresses are for the Russian `Rings.exe` 1.01.0011; the database
 facts are from the same install's `Database\Hotkeys.lqr`.
 
 The game's hotkeys have three problems:
@@ -195,13 +196,19 @@ lists every key:
 - a **Cheat sheet** link writes `Hotkeys.html` next to the DLL, with every key by group, and
   opens it.
 
-**Presets** live in `hotkeys.json` and are applied with **Use**: **The game's keys** (every
-default, which also resets all keys) and **Q W E R instead of F1-F4**. The second puts every
-key that is on `F1`-`F4` by default on `Q W E R`: the hero abilities, and the units of the 11
-buildings that train on `F1`-`F3` (none of them uses `Q W E` for anything else). It moves the keys
-that would clash with the hero abilities to free ones: Garrison to `Y`, Build Citadel to `K`,
-Build Elven Sanctuary to `V` and Build Goblin Hovel to `C`. Until 2026-11-29 it was **Hero
-abilities on Q W E R** and moved only the abilities. **Grid** is added in phase 3.
+**Presets** live in `hotkeys.json` and take effect as soon as they are picked from the list
+under the keys: **Original** (every default, which also resets all keys) and **Grid** (phase 3,
+below). A preset's `note`, if any, is said under the list when it is picked. The list's box names
+the preset the keys match, or **Custom** when they match none; before a preset replaces keys of
+the player's own the editor keeps them, and the **Custom** entry brings them back. Until 2026-12-02 the second preset was **Q W E R instead of
+F1-F4**, which put every key on `F1`-`F4` on `Q W E R` (the hero abilities and the units of the
+11 buildings that train on `F1`-`F3`) and moved Garrison to `Y`, Build Citadel to `K`, Build
+Elven Sanctuary to `V` and Build Goblin Hovel to `C`; Grid does the same for those keys and
+puts every other panel on the grid too.
+
+**Import and export** (2026-12-02): **Export…** writes the editor's keys to a file the player
+picks, in the format of `Hotkeys.ini`; **Import…** reads a file with a `[Keys]` section, sets
+every key back to the game's and then the file's keys. Neither reaches the game until **Save**.
 
 **`Hotkeys.ini`**, next to the DLL. It lists only keys that differ from the game's defaults, so
 the file is short and easy to share; every key it does not list has its default. Names are the
@@ -470,18 +477,55 @@ again with the window in front.
 
 ## Phase 3: grid keys and more
 
-- **Grid keys.** `Q W E R` / `A S D F` / `Z X C V` press the action slot in that position,
-  whatever is selected. That replaces about 95 keys: each building's training, research and
-  summoning keys and the worker build keys. It is one setting (`[Keys] Grid=1`) and a preset.
-  It works on any layout, because scan codes are positions, and the letters from phase 2 make
-  it learnable at a glance. The action panel is 4 columns × 3 rows (seen in game). One thing
-  to settle first: new keys for `A` and `S`, which are held while clicking and would clash with
-  the grid's middle row.
+- **Grid keys: built as the Grid preset** (2026-12-02). The first idea was a mode in the DLL
+  (`[Keys] Grid=1`) in which `Q W E R` / `A S D F` / `Z X C V` press whatever button is in that
+  slot. It is not needed: a building's buttons never move, so the preset gives each key the
+  letter of its button's slot once, in `hotkeys.json`, and the DLL applies it like any other
+  keys. It works on any layout, because scan codes are positions, and the letters from phase 2
+  show it on every button. The slots, read from `Rings.exe`:
+
+  - **The action panel** (4 × 3) is filled per building type when a map loads (`0x5273DE`,
+    reading the Buildings and Techniques tables): slot 9 Eject when the building is
+    garrisonable, slot 10 the rally point when it trains units or has a gather point, slot 11
+    Demolish, slot 8 a tower's attack when it has a defense; then the units it trains in the
+    first free slots (`UnitProduced1`-`6`); each first-level research in the slot of its
+    `SpecificIndexForPurchasing`; and the upgrade (`PromotesTo`) in the last free slot from 11
+    down. So the Citadel is worker `Q`, Frodo `W`, Gimli `E`, Aragorn `R`, Legolas `A`, Gandalf
+    `S` at every level, as the game's log of slot `{kind, id}` pairs showed for level 5; the
+    Fortress is Gollum, Witch-king, Ka Mara, Grishnákh on the top row and Saruman under, as
+    captured in game. Every research is on its slot by default already.
+  - **The worker build page** is two rows of 8 buttons (`0x67`-`0x76`): the worker's portrait,
+    then 7 buildings, and under it a gap and up to 7 more. Its lists are filled at `0x44BC5D`
+    (`{kind, Buildings id}`, Light at `0xBC1468`, Dark at `+0x80`): Light Citadel, Mill,
+    Foundry, Tower, Camp, Barracks, Dwarf Hall, *gap*, Forge, Ranger Post, Wilderness Outpost,
+    Nature's Haven, Elven Sanctuary, House of Lore; Dark Goblin Hovel, Slaughterhouse, Smelter,
+    Orc Mound, Beast Lair, Fortress of Mordor, Dark Arsenal, *gap*, Tower, Breeding Pit, Shadow
+    Lair, Black Vault, Troll Den. Grid gives the rows `Q W E R T Y U` and `A S D F G H J`.
+  - **Orders.** Hero abilities `Q W E R` (slots 0-3); Hold ground, Guard and Patrol `X C V`
+    (slots 9-11; Force attack in slot 8 has no key). Harvest (slot 7, `F`) keeps `Z`, because
+    `F` is on the build page that workers see at the same time. Enter a building has no
+    button and moves from `R` (ability 4) to `B`. Upgrade is `C`, its slot on the Camp and the
+    Tower; on the Citadel and the Fortress the upgrade is in slot 9 (`X`), but `X` is Everyone
+    out, which may not share with Upgrade. The held `A` and `S`, Demolish and Kill keep their
+    keys.
+  - **Shared keys.** The game registers keys per input context (`0x46886C`). Context 1 gets the
+    common keys, then the unit orders and hero abilities (`0x46A6B1`), then the build keys of
+    the local player's side only (`0x469768` when the player record's `+0xAC` is 1, Light;
+    `0x469A37` when it is 2, Dark), so the two sides' build keys never meet. Context 2 gets the
+    same without build keys. By their keys, context 1 is the workers' and context 2 the other
+    units' (which selection picks which context is not traced). A context is copied into one
+    table, one callback per key, modifiers and press or release (`0x7E8D98`, 16 slots of
+    `{callback, argument}` per key), by `0x5FB7CE`, which overwrites; so on a shared key the
+    build key wins in context 1. Hero abilities on `Q W E R` therefore never stand in the build
+    page's way (workers have no abilities, and context 2 has no build keys), but the game's
+    rules forbid them to share, so the editor marks them and the preset's note says why. With workers selected,
+    `A` and `S` start placing a Forge and a Ranger Post (Light) or a Tower and a Breeding Pit
+    (Dark) as well as being held; the default `A` already did that for the Dark Arsenal.
 - **A second key for any action**, registered with the same callback.
 - **Mouse buttons 4 and 5**, which `DIKeys` does not have.
-- **Finer conflict rules.** Hero abilities could share keys with worker build menus. Before
-  allowing it, test what the game does when both are live (a hero and a worker selected
-  together).
+- **Finer conflict rules.** Hero abilities could share keys with worker build menus: the input
+  contexts above say they never meet in play. Still to check in game: a hero and a worker
+  selected together, and whether the editor should then stop marking them.
 - **The key screen under Options**, as a button next to the others.
 - **Actions the game named but never gave a key**: previous/next unit, select all idle
   workers, deselect, go to selection, game speed.
@@ -495,8 +539,7 @@ again with the window in front.
   live table, but then the game's key screen shows different keys from the ones that work.
   Recommended: let the game save them. The game writes its own profile, and the Mod Manager
   still changes nothing in the game folder.
-- **Grid keys on by default?** Recommended: no. The game's keys stay the default and the grid
-  is a setting and a preset.
+- **Grid keys on by default?** No. The game's keys stay the default and the grid is a preset.
 
 ## Open questions
 
@@ -505,10 +548,11 @@ again with the window in front.
   changes without restarting the game.
 - Is the conflict check at `0x48C5A8` the only one? Does it read `FriendGroups` one way or both
   ways, and does it really stop at the first conflict (the Goblin Hovel case)?
-- When two live registrations share a key, which one fires?
 
 Answered in the game: **OK** in the key screen saves the profile at once (closing the game
-saves nothing), and the action panel is 4 × 3.
+saves nothing), and the action panel is 4 × 3. Answered in the code: when two registrations in
+one context share a key and modifiers, the later one fires (`0x5FB7CE` overwrites the key's
+entry); see the Grid keys in phase 3.
 
 ## Rings.exe addresses
 
@@ -535,7 +579,9 @@ as the other patches do.
 | `0x4AAB86`, `0x4AAC7A`, `0x4AB09C`, `0x4AB1A0`, `0x4AB2CA`, `0x4AB36B`, `0x4AB40E`, `0x4AB6DC`, `0x4AB75E`, `0x4ABA76` | The calls that set a tooltip's title, which phase 2 hooks (`src/tooltips.c`) |
 | `0x5B6E8B`, `0x597564` | Set a widget's text from a string (`esi` = widget); a text table's string for an id |
 | `0x55EB9C`, `0x55E8A9`, `0x4022A0`, `0x55EA28` | The calls phase 1 hooks (`src/hotkeys.c`): load a profile's keys, defaults for a new profile, defaults for the live table at start, save a profile's keys |
-| `0xBC1568`, `0x52749E`, `0x5277B8` | The building panel's table (`{kind, id}` × 12 per building type), the function that builds it on map load, and its reader |
+| `0xBC1568`, `0x5273DE`, `0x5277B8` | The building panel's table (`{kind, id}` × 12 per building type), the function that builds it on map load (its units loop is at `0x52749E`), and its reader |
+| `0x44BC5D`, `0xBC1468` | Fills the worker build pages (`{kind, Buildings id}` × 16, Light, then Dark at `+0x80`), called on map load from `0x49600C` |
+| `0x5FBB60`, `0x5FC01C`, `0x5FB7CE`, `0x7E8D98`, `0x5FB8E7` | The input manager: register a key in a context (appended to its list); set a key's callback in the live table (overwrites); the live table (`0x80` bytes per key: 16 `{callback, argument}` by Ctrl, Shift, Alt and press or release); call a key's callback |
 | `0x49BE69`, `0x4A5812` | The building panel's click handler and fill function |
 | `0xB52080`, `0x4B9C1A`, `0x496EEF` | The console object; what is selected (1 a building, 2 only workers, 3 one other unit, 4 a mixed group); the panel fill dispatcher |
 | `0x4A6591`, `0x49D343`, `0x43A85D` | Fill the ability buttons (slots 0-3); use ability N (from a click or `USE_BATTLE_GEAR_N+1`); find the unit's ability with `SpecificIndex` N |

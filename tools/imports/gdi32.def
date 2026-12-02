@@ -20,3 +20,5 @@ SetDCBrushColor@8
 SetDCPenColor@8
 SetTextCharacterExtra@8
 SetTextColor@8
+GetGlyphOutlineW@28
+GetTextMetricsW@8

@@ -4,6 +4,80 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Key presets Original and Grid; import and export (mod manager, The One Patch)
+
+**Status: In progress.** Built on 2026-12-02 and checked in the mod manager at 96 DPI, in
+English and Russian: the header links fit; the list opens on Custom for a profile with keys of
+its own and shows Original, Grid and Custom; picking Grid sets the 66 keys in the list at once,
+marks exactly the shared keys in amber and shows the note; removing one key turns the list to
+Custom and clears the note; Original gives back the game's keys, and Custom then brings back
+the edited keys; **Export…** wrote a new file with the 66 keys; **Import…** of that file after
+Original brought them back ("Keys from “grid-export.ini”: 66"); **Import…** of an `.ini` without
+`[Keys]` warned and changed nothing; **Cancel** left no `Hotkeys.ini`. Not checked yet: the keys
+in game (the build page and a building panel with Grid, `Q` with workers and with a hero, a
+hero and a worker selected together), other DPIs.
+
+**Goal.** The key editor offers two presets, **Original** (the game's keys) and **Grid** (every
+button's key is its place on the panel), instead of **The game's keys** and **Q W E R instead of
+F1-F4**. Players can export the keys to a file and import a file, to share them or keep a copy.
+
+**The preset list shows what the keys are.** Picking a preset sets its keys in the list at once
+(there is no **Use** button). The list's box names the preset the keys match, worked out from
+the keys themselves (`hk_current_preset`), so a key changed by hand, an import or the keys read
+at opening that match no preset show **Custom**. Before a preset replaces keys of the player's
+own, the editor keeps them, and the list's last entry, **Custom**, brings them back; so trying a
+preset loses nothing. As before, nothing reaches the game until **Save**.
+
+**Grid is a fixed list of keys, not a mode.** A building's buttons always sit in the same slots,
+so giving each key the letter of its button's slot is enough; no code has to look at the panel
+while the game runs (the "dynamic" grid of [HOTKEYS.md](../mods/the-one-patch/HOTKEYS.md)
+phase 3 is dropped). The slots come from `Rings.exe` 1.01.0011:
+
+- The 4 × 3 action panel is `Q W E R` / `A S D F` / `Z X C V`. The panel table (`0x5273DE`)
+  puts Eject in slot 9 (`X`), the rally point in 10 and Demolish in 11, a tower's attack in 8;
+  the units a building trains fill the first free slots; each research sits in the slot its
+  record names (`SpecificIndexForPurchasing`); the upgrade takes the last free slot. Research
+  and the Fate powers are already on their slots by default.
+- The worker build page is two rows of 7 behind the worker's portrait. Its lists are made at
+  `0x44BC5D`: Light Citadel, Mill, Foundry, Tower, Camp, Barracks, Dwarf Hall / Forge, Ranger
+  Post, Wilderness Outpost, Nature's Haven, Elven Sanctuary, House of Lore; Dark Goblin Hovel,
+  Slaughterhouse, Smelter, Orc Mound, Beast Lair, Fortress of Mordor, Dark Arsenal / Tower,
+  Breeding Pit, Shadow Lair, Black Vault, Troll Den. The rows get `Q W E R T Y U` and
+  `A S D F G H J`.
+- Hero abilities `Q W E R`; a unit's Hold ground, Guard and Patrol (slots 9-11) `X C V`.
+  Harvest keeps `Z`, Enter a building moves from `R` (ability 4) to `B`. Upgrade is `C` (its
+  slot on the Camp and the Tower; on the Citadel and the Fortress it is in slot 9) and Eject `X`.
+  The held keys `A` and `S`, Demolish and Kill keep the game's keys.
+- **Shared keys.** Hero abilities and the held `A` and `S` share keys with the worker build page,
+  which the game's rules forbid, so the editor marks them. In play this is harmless for the
+  abilities: the input context with the build keys registers the unit orders and abilities
+  first and the build keys of the player's side after them, the units' context has no build keys
+  (`0x46886C`), and a later registration overwrites an earlier one on the same key
+  (`0x5FB7CE`), so with workers selected `Q` builds and a hero has no build keys. With
+  workers selected, `A` and `S` place a Forge and a Ranger Post (Light) or a Tower and a
+  Breeding Pit (Dark) instead of being held, as `A` already does for the Dark Arsenal by default.
+  A preset may carry a note, shown when it is used, that says so.
+
+**Import and export.** Two links beside **Cheat sheet**. **Export** writes the keys in the
+editor, as they are now, to a file the player picks, in the format of `Hotkeys.ini` (only the
+keys that differ from the game's). **Import** reads such a file: every key goes back to the
+game's, then the file's keys are set, and the note under the list says how many were read. As
+with a preset, nothing reaches the game until **Save**. The file dialogs are the Windows ones
+(`IFileOpenDialog`, `IFileSaveDialog`), with `*.ini` as the file type.
+
+**Files.** `mods/the-one-patch/hotkeys.json` (the presets, a preset's `note`),
+`launcher/hotkeys.c` (import, export, notes), `launcher/shell.c` (the file dialogs),
+`launcher/ui.c`, `launcher/main.c`, `launcher/text.c`, `launcher/launcher.h`,
+`tools/imports/kernel32.def` (`GetPrivateProfileSectionNamesW`); the mod's
+`HOTKEYS.md`, `README.md`, `mod.json` and `CHANGELOG.md`; `README.md`, `docs/CHANGELOG.md`.
+
+**Checks.** The Grid preset checked against the panel table rebuilt from the database (every
+building's slots), the game's log line for the Citadel and the captures of both build pages.
+In the mod manager, English and Russian: the presets list, picking each, Custom after a change
+and after picking it, the note; export
+then import of a changed set of keys, and an import of a file that is not a keys file. In game:
+the build page and a building panel with Grid, and `Q` with workers and with a hero.
+
 ## Better health bars (The One Patch)
 
 **Status: In progress;** released in The One Patch 0.8.0 (2026-11-29), with the checks below
@@ -519,7 +593,7 @@ mod's switch. Not checked: the folder chooser on screen, and other DPIs.
 ## Hotkeys (The One Patch)
 
 **Status: In progress.** Phase 1, the key editor and `Hotkeys.ini`, is done (0.4.0). Phase 2,
-keys in tooltips and on buttons, is mostly done (0.5.0 to 0.7.0). Phase 3, grid keys, is a
-proposal.
+keys in tooltips and on buttons, is mostly done (0.5.0 to 0.7.0). Of phase 3, grid keys are
+built as the Grid preset (see "Key presets Original and Grid" above); the rest is a proposal.
 
 The plan is [HOTKEYS.md](../mods/the-one-patch/HOTKEYS.md).
