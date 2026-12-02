@@ -4,6 +4,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+## [0.9.0] - 2026-12-02
+
 ### Added
 
 - The key editor's **Grid** preset: every button gets the key of its place on the panel.

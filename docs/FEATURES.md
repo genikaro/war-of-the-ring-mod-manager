@@ -6,8 +6,9 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## Key presets Original and Grid; import and export (mod manager, The One Patch)
 
-**Status: In progress.** Built on 2026-12-02 and checked in the mod manager at 96 DPI, in
-English and Russian: the header links fit; the list opens on Custom for a profile with keys of
+**Status: In progress;** released in the mod manager 0.4.0 and The One Patch 0.9.0
+(2026-12-02), with the checks in game still to do. Built on 2026-12-02 and checked in the mod
+manager at 96 DPI, in English and Russian: the header links fit; the list opens on Custom for a profile with keys of
 its own and shows Original, Grid and Custom; picking Grid sets the 66 keys in the list at once,
 marks exactly the shared keys in amber and shows the note; removing one key turns the list to
 Custom and clears the note; Original gives back the game's keys, and Custom then brings back
