@@ -373,6 +373,19 @@ The defaults the patch compares against come from calling `0x467401` on a table 
 When a profile becomes active the game copies its table into the live one and registers every
 key again (`0x413271`, `0x46886C`), so the keys from the file are the ones that work.
 
+**Quick save and quick load** (`src/hotkeys.c`). Their callbacks (`0x467CE2`, `0x467DE5`,
+registered by `0x469165` in every input context) act only in single player (`0xB6B0C0` = 0) and
+save to or load from `<game>\Saves\<profile +0xAC>\<text 0x176F>`. The game opens files with
+`CreateFileA`, the path converted to the system's ANSI code page (`0x593762`), so the Russian
+name «Быстрое_сохранение» became `???????_??????????` on a Windows without a Cyrillic code page,
+and the save failed without a word. Neither key shows anything, so the log says what each did:
+
+| Address | What it is | Patch |
+| --- | --- | --- |
+| `0x597564` calls at `0x467DA2`, `0x467EA4` | The quick save's file name: text `0x176F` of screen 7's table | Kept if the ANSI code page holds it, else `Quick_Save` (set with `0x593850`) |
+| `push 0x467CE2` at `0x4695DF`, `push 0x467DE5` at `0x4695B2` | The callbacks the keys get | The patch's own, which log the key (network mode, saving allowed by `0x74D31F`) and go on to the game's |
+| `0x5829DE` call at `0x467DC6`, `0x582A66` call at `0x467EBE` | Save to / load from a path (`edi` / `eax`) | Then the path and whether it worked go in the log |
+
 **Tooltip keys** (`src/tooltips.c`). The tooltip fill functions set a title with `0x5B6CAA`
 (`ecx` = text id, `esi` = the title widget); the ten calls that do it for the two tooltips'
 titles (`0x4AAB86` … `0x4ABA76`) go through the patch. When the text id is in

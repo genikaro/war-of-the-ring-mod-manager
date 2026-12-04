@@ -27,6 +27,35 @@ match no preset and show as **Custom**; picking Grid again adds the new keys.
 Grid's shared ones; export and import keep them. In game: `F5` saves, `F8` loads, `F1`-`F3`
 select heroes 1-3.
 
+**Quick save and load did nothing** (reported 2026-12-04 with `F5` and `F8`). Found, fixed and
+checked in game the same day: in a skirmish `F5` saved to `Saves\Dude\Quick_Save` and `F8`
+loaded it, twice in a row (the log says "done" for each, and the map loaded again).
+
+- The keys reach their callbacks: `QUICK_SAVE` (146) and `QUICK_LOAD` (147) are in the common
+  key set `0x469165`, which `0x46886C` registers in every input context; the callbacks are
+  `0x467CE2` and `0x467DE5`.
+- Both act only in single player (network mode `0xB6B0C0` = 0). They build
+  `<game>\Saves\<profile +0xAC>\<text 0x176F of screen 7's table>` and call the save function
+  `0x5829DE` or the load function `0x582A66`, which do nothing while `0x74D31F` is 0 (1 at start;
+  only mission scripts change it). Neither shows anything on the screen. On success the load
+  function itself puts the game into loading (state 9, `0x560B45`).
+- A log of each press and each save or load showed the cause: in a skirmish, network mode 0,
+  saving allowed, and `quick save to "...\Saves\Dude\Быстрое_сохранение": failed`, then the
+  load found no file. The game opens files with `CreateFileA` (`0x594A9B`), the UTF-16 path
+  converted to the system's ANSI code page (`0x593762`, `WideCharToMultiByte` with `CP_ACP`).
+  This Windows uses code page 1252, which has no Cyrillic: the name became
+  `???????_??????????`, and `?` cannot be in a file name. The original game does the same; on a
+  Russian Windows (1251) it works.
+- **Fix** (`src/hotkeys.c`): the two text lookups that give the quick save's name (`0x597564` at
+  `0x467DA2` and `0x467EA4`) go through the patch, which keeps the name when the ANSI code page
+  holds it and sets `Quick_Save` otherwise (`0x593850`). The log keeps a line for each press of
+  either key and for each save or load they make. `GetACP` joins `tools/imports/kernel32.def`.
+- Not fixed: a save or profile name typed in Cyrillic on such a Windows fails the same way in the
+  game's own menus. Every file the game opens goes through the ANSI path, so a fix would mean
+  opening files with their UTF-16 names throughout.
+- **Checks.** In a skirmish: `F5` (the log says "done"), then `F8` loads it; the Load menu lists
+  `Quick_Save`.
+
 ## Main menu scene fills a wide screen (The One Patch)
 
 **Status: In progress.** The main menu is fixed and checked in game (2026-12-04, screenshot

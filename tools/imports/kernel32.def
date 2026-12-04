@@ -77,3 +77,4 @@ GetPrivateProfileSectionA@16
 GetPrivateProfileSectionW@16
 GetPrivateProfileSectionNamesW@12
 CompareFileTime@8
+GetACP@0

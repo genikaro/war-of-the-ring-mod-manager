@@ -20,6 +20,11 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Fixed
 
+- Quick save and quick load work in the Russian game on a Windows that is not set to a Cyrillic
+  code page. A bug of the original game: the quick save's Russian name could not be a file name
+  there, so both keys always did nothing, with no message. On such a Windows the quick save is now
+  `Quick_Save`; on a Russian Windows it keeps its Russian name. The log says what each press of
+  either key did.
 - On a wide screen the main menu's scene fills the screen, as without the patch. Its 3D world
   was drawn smaller (the view set up for the interface's sprite effects stayed in place for it,
   and the wider battlefield view was used in the menu too), and its band of mountains stopped
