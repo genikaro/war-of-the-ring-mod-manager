@@ -56,11 +56,13 @@ widened.
 
 ## Heroes easier to spot (The One Patch)
 
-**Status: In progress.** The bar and the glow are built (2026-12-04), not yet seen in game.
+**Status: In progress.** Built on 2026-12-04. The glow is checked in game the same day and
+works as meant. The bar's first version (always shown, 1.5 × the size, in a gold frame) was too
+much: it now follows the game's rules and size and only gets the frame; not yet seen in game.
 
 **Goal.** In a crowd a hero looks like any other unit. Two optional changes, each a switch in a
-new **Heroes** panel on the mod's page, both off by default: a hero's health bar that stands
-out, and a glow in the owner's player color at the hero's feet, like Warcraft III's hero glow.
+new **Heroes** panel on the mod's page, both off by default: a glow in the owner's player color
+at the hero's feet, like Warcraft III's hero glow, and a gold frame around a hero's health bar.
 
 **What was found.**
 
@@ -94,11 +96,12 @@ out, and a glow in the owner's player color at the hero's feet, like Warcraft II
 
 **Design.**
 
-- `[Heroes] Bar=1` (built): every hero the player sees has its bar at all times, whatever
-  **When to show** says, 1.5 × a unit's width and height, in a gold frame: a bar 3 pixels
-  bigger on each side, full and gold (made with the game's own color function, `0x59A646`), is
-  queued just before it, so the bar's black background covers its middle and leaves a 2-pixel
-  gold band inside a 1-pixel black edge. Where and color follow the Health bars settings.
+- `[Heroes] Bar=1` (**Gold frame on hero health bars**): a hero's bar shows when any unit's
+  would (**When to show**, the `\` key, selection and the pointer) and is as big, with a gold
+  frame outside it: a bar 3 pixels bigger on each side, full and gold (made with the game's own
+  color function, `0x59A646`), is queued just before it, so the bar's black background covers
+  its middle and leaves a 2-pixel gold band inside a 1-pixel black edge. The frame fades with the
+  bar. Where and color follow the Health bars settings.
 - `[Heroes] Glow=1` (built): a soft glow in the owner's color (player `+0xA4`, as the health
   bars use) at the feet of every hero the player sees, own and enemy. Selection is not touched.
   - **Texture.** Made on the first draw: 64 × 64 `A8R8G8B8`, white, its alpha a halo (a bright
@@ -123,13 +126,12 @@ out, and a glow in the owner's player color at the hero's feet, like Warcraft II
 `one_patch.h`, `TheOnePatch.ini` (`[Heroes]`), `mod.json` (the Heroes panel, two switches, a
 feature); the mod's `README.md` and `CHANGELOG.md`.
 
-**Checks.** With both off, nothing changes. With the bar on: Aragorn in a crowd of swordsmen, a
-Dark hero among orcs, an enemy hero in another color; the bar is there unselected, bigger, gold
-framed, under and above (`Place`), and in player color (`Colors`); other units' bars are as
-before. With the glow on: it shows in the owner's color, follows the hero on slopes and
-bridges, goes when the hero dies or is out of sight, sits under the selection ring, and leaves
-the rest of the picture as it was (units, buildings, water, the HUD); it survives alt-tab; the
-frame rate holds in a big battle.
+**Checks.** With both off, nothing changes. With the frame on: a hero's bar shows and hides
+exactly as a unit's does (under the pointer, selected, the `\` key, each **When to show**), is
+the same size, and has the gold frame, under and above (`Place`) and in player color
+(`Colors`); other units' bars are as before. With the glow on (done, 2026-12-04): it shows in
+the owner's color under the hero and leaves the rest of the picture as it was. Still to see:
+slopes and bridges, a hero dying or going out of sight, alt-tab, a big battle's frame rate.
 
 ## A smaller HUD (The One Patch)
 

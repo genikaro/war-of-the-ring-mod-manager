@@ -130,9 +130,10 @@ camera zooms out). The key now covers buildings too, and on a wide screen bars k
 they have at 4:3.
 
 **Heroes easier to spot (optional).** Two switches in the Heroes panel on the mod's page, both
-off by default. **Hero health bars stand out** gives every hero you see, yours or the enemy's,
-its health bar at all times, half as big again and in a gold frame. **Glow under heroes** lights
-the ground under every hero you see with a soft glow in its owner's color, as in Warcraft III.
+off by default. **Glow under heroes** lights the ground under every hero you see, yours or the
+enemy's, with a soft glow in its owner's color, as in Warcraft III. **Gold frame on hero health
+bars** puts a gold frame around a hero's health bar; the bar shows when any unit's would and is
+as big.
 
 ## Settings
 
@@ -152,7 +153,7 @@ the ground under every hero you see with a soft glow in its owner's color, as in
 | `[HealthBars] Place` | `0` | `0` under units and buildings, as the game draws them; `1` above them. |
 | `[HealthBars] Colors` | `0` | `0` green, yellow or red by health; `1` the owner's player color. |
 | `[HealthBars] Scale` | `0` | `1` makes a building's bar about as wide as the building on the screen; `0` keeps the game's width for every building. |
-| `[Heroes] Bar` | `0` | `1` always shows every visible hero's health bar, half as big again and in a gold frame; `0` shows it as any other unit's. |
+| `[Heroes] Bar` | `0` | `1` puts a gold frame around a hero's health bar, which shows when any unit's would; `0` leaves it like any other unit's. |
 | `[Heroes] Glow` | `0` | `1` lights the ground under every visible hero with a soft glow in its owner's color; `0` draws none. |
 | `[Debug] HeroGlowSize`, `HeroGlowAlpha` | `220`, `255` | The glow's radius in hundredths of the hero's selection ring and its strength (0-255); read again every second with `LiveHealthBars=1`, for tuning. |
 | `[Debug] LogHealthBars` | `0` | `1` logs the boxes of the first units and buildings drawn, for research. |
@@ -328,10 +329,9 @@ buildings 25%, both 0.76% of its height.
 | `0x4B805C` | `mov byte [esi+0x25838], 0`: the key's flag cleared when a game starts | Sets it instead with `Show=2` |
 
 Both loops size bars from the 4:3 width while `Keep4x3` is on, and skip bars off the screen.
-With `[Heroes] Bar=1` the units' loop also queues the bar of every hero the player sees (a
-Units id with `IsHero`; the type record at `+0xD0` starts with it), 1.5 × the size, after a
-gold bar 3 pixels bigger on each side (its color from the game's `0x59A646`) that makes the
-frame.
+With `[Heroes] Bar=1`, before a hero's bar (a Units id with `IsHero`; the type record at
+`+0xD0` starts with it) the units' loop queues a gold bar 3 pixels bigger on each side (its
+color from the game's `0x59A646`), which the bar's own black background covers but for a frame.
 
 **Hero glow** (`src/heroes.c`). The game has no art for a glow (its selection rings are runic
 circles, already gold or red), so the patch makes a 64 × 64 texture when it first draws, white

@@ -72,8 +72,8 @@
     {
       "title": { "en": "Heroes easier to spot", "ru": "Героев легче заметить" },
       "text": {
-        "en": "If you like, a hero's health bar is always shown, bigger and in a gold frame, and a soft glow in its owner's color lights the ground under it, for your heroes and the enemy's.",
-        "ru": "По желанию полоска здоровья героя видна всегда, она больше и в золотой рамке, а под ним землю освещает мягкое сияние цвета владельца — у ваших героев и у вражеских."
+        "en": "If you like, a soft glow in its owner's color lights the ground under each hero, and a hero's health bar has a gold frame, for your heroes and the enemy's.",
+        "ru": "По желанию землю под каждым героем освещает мягкое сияние цвета владельца, а его полоска здоровья обведена золотой рамкой — у ваших героев и у вражеских."
       }
     },
     {
@@ -214,10 +214,10 @@
       "key": "Bar",
       "group": { "en": "Heroes", "ru": "Герои" },
       "default": 0,
-      "label": { "en": "Hero health bars stand out", "ru": "Заметные полоски героев" },
+      "label": { "en": "Gold frame on hero health bars", "ru": "Золотая рамка у полосок героев" },
       "hint": {
-        "en": "Every hero you see, yours or the enemy's, always has its health bar, half as big again and in a gold frame, so heroes are easy to find in a crowd.",
-        "ru": "У каждого видимого героя, вашего или врага, всегда видна полоска здоровья, в полтора раза больше и в золотой рамке, так что героя легко найти в толпе."
+        "en": "A hero's health bar, yours or the enemy's, has a gold frame around it, so you can tell it from the others. It shows when any unit's would.",
+        "ru": "Полоска здоровья героя, вашего или вражеского, обведена золотой рамкой, чтобы её можно было отличить от других. Она видна тогда же, когда у любого воина."
       }
     },
     {

@@ -32,9 +32,9 @@
  *
  * [HealthBars] Show (0 when selected, 1 when damaged, 2 always), Place (0 under, 1 above),
  * Colors (0 by health, 1 the owner's), Scale (1 a building's bar fits its footprint).
- * [Heroes] Bar=1: every hero the player sees has its bar at all times, HERO_SIZE times a unit's,
- * in a gold frame (a bigger bar, gold to its edge, queued under it). Heroes are the Units.lqr
- * records with IsHero set; a unit's type record starts with its Units id.
+ * [Heroes] Bar=1: a hero's bar, when it shows (by the same rules as any unit's) and as big as any
+ * unit's, gets a gold frame outside it (a bigger bar, gold to its edge, queued under it). Heroes
+ * are the Units.lqr records with IsHero set; a unit's type record starts with its Units id.
  * [Debug] LogHealthBars=1 logs the boxes of the first units and buildings drawn. [Debug]
  * LiveHealthBars=1 reads the [HealthBars] settings again every second while the game runs, with
  * HealthBarsAboveGap and HealthBarsFit (thousandths) and HealthBarsBuildingTop (hundredths of a
@@ -67,7 +67,6 @@
 #define BUILDING_TOP 150            /* hundredths of a building's half height: its top over its position.
                                      * The boxes are not tight: a tent's top is about 1 x, a fortress's 2 x;
                                      * 1.5 puts every bar over its building, a tent's a little high. */
-#define HERO_SIZE 1.5f              /* a hero's bar, against a unit's */
 #define HERO_FRAME 3.0f             /* pixels from a hero's bar to the outside of its frame: 1 black, 2 gold */
 
 /* Units.lqr records with IsHero set (1.01.0011). */
@@ -311,13 +310,12 @@ void __cdecl op_unit_bars(void)
         float opaque = B(type, 0x50) ? 1.0f : 0.75f;
         int second = own && hb_unit_has_second(unit);
         int damaged = op_config.health_show == SHOW_DAMAGED && health < 1.0f;
-        int hero = op_config.hero_bar && op_is_hero(type);
         float alpha;
         if (all)
             alpha = second ? 0.75f : opaque;
         else if (fade >= 1e-8f && (!own || B(unit, U_HIGHLIGHT)))
             alpha = fade;
-        else if (damaged || hero)
+        else if (damaged)
             alpha = 0.0f;
         else
             continue;
@@ -326,9 +324,6 @@ void __cdecl op_unit_bars(void)
             if (alpha < least)
                 alpha = least;
         }
-        if (hero)
-            alpha = 1.0f;
-        float bw = hero ? w * HERO_SIZE : w, bh = hero ? h * HERO_SIZE : h;
 
         float second_fill = 0.0f;
         if (second) {
@@ -341,18 +336,15 @@ void __cdecl op_unit_bars(void)
         Box box = empty_box();
         hb_unit_box(unit, &box);
         log_unit(unit, &box);
-        float total = second ? bh + F(BARS, BARS_GAP) + bh : bh;
+        float total = second ? h + F(BARS, BARS_GAP) + h : h;
         Vec feet = {box.center.x, box.center.y, box.center.z - box.half.z, 1.0f};
         int px, py;
         hb_project(&feet, &px, &py);
-        float x = (float)px - bw * 0.5f, y = (float)py + F(BARS, BARS_UNDER);
+        float x = (float)px - w * 0.5f, y = (float)py + F(BARS, BARS_UNDER);
         if (op_config.health_place)
             y = (float)box_top(&box, box.center.z + box.half.z) - screen_h * above_gap - total;
-        if (hero) {
-            /* The frame needs room: under the feet it starts lower, above it ends higher. */
-            y += op_config.health_place ? -HERO_FRAME : HERO_FRAME;
-            queue_frame(x, y, bw, total, alpha);
-        }
+        if (op_config.hero_bar && op_is_hero(type))
+            queue_frame(x, y, w, total, alpha);
 
         DWORD color = fill_color(health, owner);
         float fill_alpha = alpha;
@@ -362,7 +354,7 @@ void __cdecl op_unit_bars(void)
         }
         DWORD white = *(volatile DWORD *)COLOR_SECOND;
         hb_set_alpha(&white, alpha);
-        queue_bar(x, y, bw, bh, health, color, fill_alpha, alpha, second, second_fill, &white);
+        queue_bar(x, y, w, h, health, color, fill_alpha, alpha, second, second_fill, &white);
     }
 }
 

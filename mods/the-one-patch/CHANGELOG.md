@@ -6,11 +6,11 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Added
 
-- **Hero health bars stand out**, a new switch in a Heroes panel on the mod's page, off by
-  default: every hero you see, yours or the enemy's, always has its health bar, half as big
-  again and in a gold frame (`[Heroes] Bar`).
-- **Glow under heroes**, a second switch in the Heroes panel, off by default: a soft glow in its
-  owner's color lights the ground under every hero you see, as in Warcraft III (`[Heroes] Glow`).
+- A Heroes panel on the mod's page with two switches, both off by default:
+  - **Glow under heroes**: a soft glow in its owner's color lights the ground under every hero
+    you see, yours or the enemy's, as in Warcraft III (`[Heroes] Glow`).
+  - **Gold frame on hero health bars**: a hero's health bar has a gold frame around it; it shows
+    when any unit's would (`[Heroes] Bar`).
 
 ### Changed
 
