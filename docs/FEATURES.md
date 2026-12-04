@@ -113,7 +113,24 @@ and the frame rate holds in a big battle.
 
 ## A smaller HUD (The One Patch)
 
-**Status: Planned.**
+**Status: Planned;** research started 2026-12-04. So far it looks possible (below); a
+prototype in game decides.
+
+**Found so far.**
+
+- The console is one screen, `SCREEN_GAME_CONSOLE` (5, `GameConsole.lsr`): the minimap, the
+  action panel, the portraits and the resources are its widgets. The hero portraits (12) and
+  the messages (60) are screens of their own and already keep to the edges. The tooltips (10)
+  sit over the console and would have to move down with it.
+- **Whether the pointer is over the interface** is not a fixed region. `0x46C90A` turns the
+  pointer into normalized coordinates and `0x46C81B` asks each visible screen's hit test
+  (vtable `+0x13C`, `0x5CA0FB`) in turn; `0x4958A7` does the same for one screen. That hit test
+  is already hooked (`SCREEN_HIT_TEST`) to move the point for screens 12 and 60, so a scaled
+  console can move it back the same way. Clicks on the console and the boundary between console
+  and battlefield then follow the smaller console.
+- Still open: whether a text's size is kept per widget (buttons have one at `+0x190`, a
+  fraction of the screen) so it can shrink with its box; and the minimap's overlays and clicks,
+  which the patch remaps in x only.
 
 **Goal.** At 1920 × 1080 the console takes the bottom quarter of the screen. Find out whether it
 can be drawn smaller, and if so, offer a scale.
