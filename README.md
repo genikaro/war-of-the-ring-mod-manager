@@ -49,6 +49,9 @@ show, where and in which color: here above, in the player's color, and as wide a
 
 **Menus** keep their 4:3 shape in the middle of a wide screen instead of being stretched.
 
+More pairs, with campaign and skirmish scenes, the heroes' frame and glow, the HUD at 75 % and
+the mod manager, are in the [gallery](docs/GALLERY.md).
+
 ## What The One Patch does
 
 - **Any resolution**, the desktop's by default, without stretching units and buildings.
