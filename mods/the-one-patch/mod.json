@@ -70,6 +70,13 @@
       }
     },
     {
+      "title": { "en": "Heroes easier to spot", "ru": "Героев легче заметить" },
+      "text": {
+        "en": "If you like, a hero's health bar is always shown, bigger and in a gold frame, for your heroes and the enemy's.",
+        "ru": "По желанию полоска здоровья героя видна всегда, она больше и в золотой рамке — у ваших героев и у вражеских."
+      }
+    },
+    {
       "title": { "en": "Faster loading", "ru": "Быстрая загрузка" },
       "text": {
         "en": "The loading screen's flames keep up with the load instead of making you wait for them, so a skirmish is ready in about 3 s instead of 5. Files the game reads a few bytes at a time are read in one go.",
@@ -199,6 +206,18 @@
       "hint": {
         "en": "A tent's bar is shorter than a fortress's, and bars shrink as the camera zooms out. When off, every building's bar is as wide as the game draws it.",
         "ru": "У палатки полоска короче, чем у крепости, и полоски уменьшаются, когда камера отдаляется. Если выключить, у всех зданий полоска такой ширины, как рисует игра."
+      }
+    },
+    {
+      "type": "toggle",
+      "section": "Heroes",
+      "key": "Bar",
+      "group": { "en": "Heroes", "ru": "Герои" },
+      "default": 0,
+      "label": { "en": "Hero health bars stand out", "ru": "Заметные полоски героев" },
+      "hint": {
+        "en": "Every hero you see, yours or the enemy's, always has its health bar, half as big again and in a gold frame, so heroes are easy to find in a crowd.",
+        "ru": "У каждого видимого героя, вашего или врага, всегда видна полоска здоровья, в полтора раза больше и в золотой рамке, так что героя легко найти в толпе."
       }
     }
   ]

@@ -56,41 +56,60 @@ widened.
 
 ## Heroes easier to spot (The One Patch)
 
-**Status: Planned.**
+**Status: In progress.** The bar is built (2026-12-04), not yet seen in game. The glow waits
+for a decision: the game has no art for it (below).
 
 **Goal.** In a crowd a hero looks like any other unit. Two optional changes, each a switch in a
 new **Heroes** panel on the mod's page, both off by default: a hero's health bar that stands
 out, and a glow in the owner's player color at the hero's feet, like Warcraft III's hero glow.
 
-**Research first.**
+**What was found.**
 
-- **Which units are heroes.** `SELECT_HERO_ONE`'s callback (key 94, registered in
-  `0x468EBF`-`0x46C3FA`) reads the player's heroes in the order they were summoned: the list
-  itself, or a hero flag on the unit's type (`+0xD0`).
-- **A glow the engine can draw**, in a color the patch picks. Candidates, in order: the
-  selection circle's decal (where a selected unit's circle is drawn, its texture, color and
-  blend mode, and whether it can be drawn for an unselected unit); spell and sprite effects on
-  units (the glow of Heroic Legacy or Blessed Wind, the effect pool at `0xBF7900`); the model's
-  own tint or highlight. If none gives a tinted glow without side effects, the work stops here
-  and the findings are reported before anything is built.
+- **Which units are heroes.** `Units.lqr` has an `IsHero` column: 16 records (Ka Mara,
+  Gandalf, Frodo, Boromir, Legolas, Gimli, Aragorn, Gollum, the Witch-king, Grishnákh,
+  Saruman, Faramir, Erkenbrand, Théoden, Gandalf the White, the camel rider; ids `0x01`,
+  `0x0B`-`0x10`, `0x1E`, `0x20`, `0x23`, `0x24`, `0x36`, `0x38`, `0x46`, `0x48`, `0x4F`). A
+  unit's type record (`+0xD0`) starts with its Units id, so a short table in the patch is
+  enough, and it covers enemy heroes too. (`SELECT_HERO_ONE`'s callback, `0x466582`, reads only
+  the local player's heroes, from the console's list at `+0xCC34`, filled by `0x49A8E6`.)
+- **Selection rings.** One renderer object (`0x80EBE8`, set up by `0x4BAD4B`) draws them all
+  each battlefield frame: `0x4BB10F` walks the units and, for each whose bar fade (`+0xBF0`)
+  is up, queues a quad at its feet (`0x4BB2F8`, or `0x4BB553` for the opaque types), sized by
+  its type's ring radius (`+0x34`), turning slowly; `0x4BAFF5` draws the queue (vertex format
+  `0x142`: position, an ARGB color per vertex, one texture). The color is the game's white with
+  the fade as alpha (`0x59A7BB`), so a ring could be tinted. The art is eight UVAs
+  (`0x4F`-`0x56`, loaded by `0x4BAE4B`): ornate runic rings, already gold or red, for the Light
+  or Dark side, solid or faded. Tinted with a player color they turn muddy, and none is a soft
+  glow.
+- **Other art.** `glowmask.tga` is lightning cracks, `yellowglow.tga` a flat yellow, the
+  console's palantir glow a starburst animation; the spot shadow under every unit is a dark
+  blob. No soft round light to tint.
+- **So a glow needs a texture of the patch's own**, a soft round gradient made when the game
+  starts, drawn with Direct3D 9 directly: the device is at `0x80E680` (made by `0x5A6293`,
+  reset at `0x5A6F80`). After the game's rings, the patch would draw one quad per hero the
+  player sees, in its owner's color, then put back every render state it changed. It also has
+  to make its objects again when the device is reset (the game minimizes when it loses focus).
+  This is new ground for the patch, so it waits for a decision.
 
 **Design.**
 
-- `[Heroes] Bar=1`: every hero the player sees has its bar at all times, whatever **When to
-  show** says, 1.5 × a unit's width and height, with a gold frame (a slightly larger gold quad
-  behind the black background, drawn with the game's quad function `0x4B887A`). Where and color
-  follow the Health bars settings.
-- `[Heroes] Glow=1`: a soft glow in the owner's color (player `+0xA4`, as the health bars use)
-  at the feet of every hero the player sees, own and enemy. Selection is not touched.
+- `[Heroes] Bar=1` (built): every hero the player sees has its bar at all times, whatever
+  **When to show** says, 1.5 × a unit's width and height, in a gold frame: a bar 3 pixels
+  bigger on each side, full and gold (made with the game's own color function, `0x59A646`), is
+  queued just before it, so the bar's black background covers its middle and leaves a 2-pixel
+  gold band inside a 1-pixel black edge. Where and color follow the Health bars settings.
+- `[Heroes] Glow=1` (if built): a soft glow in the owner's color (player `+0xA4`, as the health
+  bars use) at the feet of every hero the player sees, own and enemy. Selection is not touched.
 
-**Files.** `mods/the-one-patch/src/health_bars.c`, `src/heroes.c` (new), `main.c`,
-`one_patch.h`, `TheOnePatch.ini`, `mod.json` (the panel, two switches, a feature); the mod's
-`README.md` and `CHANGELOG.md`.
+**Files.** `mods/the-one-patch/src/health_bars.c`, `main.c`, `one_patch.h`, `TheOnePatch.ini`
+(`[Heroes]`), `mod.json` (the Heroes panel, its switch, a feature); the mod's `README.md` and
+`CHANGELOG.md`. The glow would add `src/heroes.c`.
 
-**Checks.** With both off, nothing changes. With them on: Aragorn in a crowd of swordsmen, a
-Dark hero among orcs, an enemy hero in another color. Bar and glow show, each switch turns its
-part off, selection works as before, the glow follows the hero and goes when it dies, and the
-frame rate holds in a big battle.
+**Checks.** With `Bar=0`, nothing changes. With it on: Aragorn in a crowd of swordsmen, a
+Dark hero among orcs, an enemy hero in another color; the bar is there unselected, bigger, gold
+framed, under and above (`Place`), and in player color (`Colors`); other units' bars are as
+before. For the glow, if built: it follows the hero and goes when it dies, survives alt-tab,
+and the frame rate holds in a big battle.
 
 ## A smaller HUD (The One Patch)
 

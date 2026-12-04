@@ -32,6 +32,9 @@
  *
  * [HealthBars] Show (0 when selected, 1 when damaged, 2 always), Place (0 under, 1 above),
  * Colors (0 by health, 1 the owner's), Scale (1 a building's bar fits its footprint).
+ * [Heroes] Bar=1: every hero the player sees has its bar at all times, HERO_SIZE times a unit's,
+ * in a gold frame (a bigger bar, gold to its edge, queued under it). Heroes are the Units.lqr
+ * records with IsHero set; a unit's type record starts with its Units id.
  * [Debug] LogHealthBars=1 logs the boxes of the first units and buildings drawn. [Debug]
  * LiveHealthBars=1 reads the [HealthBars] settings again every second while the game runs, with
  * HealthBarsAboveGap and HealthBarsFit (thousandths) and HealthBarsBuildingTop (hundredths of a
@@ -64,6 +67,13 @@
 #define BUILDING_TOP 150            /* hundredths of a building's half height: its top over its position.
                                      * The boxes are not tight: a tent's top is about 1 x, a fortress's 2 x;
                                      * 1.5 puts every bar over its building, a tent's a little high. */
+#define HERO_SIZE 1.5f              /* a hero's bar, against a unit's */
+#define HERO_FRAME 3.0f             /* pixels from a hero's bar to the outside of its frame: 1 black, 2 gold */
+
+/* Units.lqr records with IsHero set (1.01.0011). */
+static const BYTE hero_ids[] = {
+    0x01, 0x0B, 0x0C, 0x0D, 0x0E, 0x0F, 0x10, 0x1E, 0x20, 0x23, 0x24, 0x36, 0x38, 0x46, 0x48, 0x4F,
+};
 
 #define UNITS 0xB66F88              /* list: +0 the first node; a node: +0 the next, +8 the object */
 #define BUILDINGS 0xB67064
@@ -129,6 +139,7 @@ float __cdecl hb_progress(BYTE *object);
 void __cdecl hb_set_alpha(DWORD *color, float alpha);
 void __cdecl hb_quad(float x, float y, float w, float h, float fill, DWORD *color, float alpha);
 float __cdecl hb_ground(float x, float y);
+void __cdecl hb_rgb(DWORD *color, float r, float g, float b);
 
 enum { SHOW_SELECTED, SHOW_DAMAGED, SHOW_ALWAYS };
 
@@ -152,6 +163,7 @@ static void read_live(void)
     op_config.health_place = GetPrivateProfileIntA("HealthBars", "Place", op_config.health_place, ini);
     op_config.health_colors = GetPrivateProfileIntA("HealthBars", "Colors", op_config.health_colors, ini);
     op_config.health_scale = GetPrivateProfileIntA("HealthBars", "Scale", op_config.health_scale, ini);
+    op_config.hero_bar = GetPrivateProfileIntA("Heroes", "Bar", op_config.hero_bar, ini);
     above_gap = GetPrivateProfileIntA("Debug", "HealthBarsAboveGap", ABOVE_GAP, ini) / 1000.0f;
     fit = GetPrivateProfileIntA("Debug", "HealthBarsFit", FIT, ini) / 1000.0f;
     building_top = GetPrivateProfileIntA("Debug", "HealthBarsBuildingTop", BUILDING_TOP, ini) / 100.0f;
@@ -172,6 +184,30 @@ static float base_width(float w, float h)
 static float clamp01(float f)
 {
     return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
+}
+
+static int is_hero(const BYTE *type)
+{
+    int id = I(type, 0);
+    for (unsigned i = 0; i < sizeof hero_ids; i++)
+        if (hero_ids[i] == id)
+            return 1;
+    return 0;
+}
+
+/* A hero's frame around the bar at x, y (w by total): a bar HERO_FRAME pixels bigger on each side,
+ * full and gold, queued before the bar so the bar's own black background covers its middle. */
+static void queue_frame(float x, float y, float w, float total, float alpha)
+{
+    float screen_w = F(BARS, BARS_WIDTH), screen_h = F(BARS, BARS_HEIGHT), e = HERO_FRAME;
+    if (x + w + e < 0.0f || x - e > screen_w || y + total + e < 0.0f || y - e > screen_h)
+        return;
+    static DWORD gold;
+    if (!gold)
+        hb_rgb(&gold, 0.90f, 0.70f, 0.20f);
+    DWORD color = gold;
+    hb_set_alpha(&color, alpha);
+    hb_quad(x - e, y - e, w + 2.0f * e, total + 2.0f * e, 1.0f, &color, alpha);
 }
 
 static DWORD health_color(float health)
@@ -275,12 +311,13 @@ void __cdecl op_unit_bars(void)
         float opaque = B(type, 0x50) ? 1.0f : 0.75f;
         int second = own && hb_unit_has_second(unit);
         int damaged = op_config.health_show == SHOW_DAMAGED && health < 1.0f;
+        int hero = op_config.hero_bar && is_hero(type);
         float alpha;
         if (all)
             alpha = second ? 0.75f : opaque;
         else if (fade >= 1e-8f && (!own || B(unit, U_HIGHLIGHT)))
             alpha = fade;
-        else if (damaged)
+        else if (damaged || hero)
             alpha = 0.0f;
         else
             continue;
@@ -289,6 +326,9 @@ void __cdecl op_unit_bars(void)
             if (alpha < least)
                 alpha = least;
         }
+        if (hero)
+            alpha = 1.0f;
+        float bw = hero ? w * HERO_SIZE : w, bh = hero ? h * HERO_SIZE : h;
 
         float second_fill = 0.0f;
         if (second) {
@@ -301,13 +341,18 @@ void __cdecl op_unit_bars(void)
         Box box = empty_box();
         hb_unit_box(unit, &box);
         log_unit(unit, &box);
-        float total = second ? h + F(BARS, BARS_GAP) + h : h;
+        float total = second ? bh + F(BARS, BARS_GAP) + bh : bh;
         Vec feet = {box.center.x, box.center.y, box.center.z - box.half.z, 1.0f};
         int px, py;
         hb_project(&feet, &px, &py);
-        float x = (float)px - w * 0.5f, y = (float)py + F(BARS, BARS_UNDER);
+        float x = (float)px - bw * 0.5f, y = (float)py + F(BARS, BARS_UNDER);
         if (op_config.health_place)
             y = (float)box_top(&box, box.center.z + box.half.z) - screen_h * above_gap - total;
+        if (hero) {
+            /* The frame needs room: under the feet it starts lower, above it ends higher. */
+            y += op_config.health_place ? -HERO_FRAME : HERO_FRAME;
+            queue_frame(x, y, bw, total, alpha);
+        }
 
         DWORD color = fill_color(health, owner);
         float fill_alpha = alpha;
@@ -317,7 +362,7 @@ void __cdecl op_unit_bars(void)
         }
         DWORD white = *(volatile DWORD *)COLOR_SECOND;
         hb_set_alpha(&white, alpha);
-        queue_bar(x, y, w, h, health, color, fill_alpha, alpha, second, second_fill, &white);
+        queue_bar(x, y, bw, bh, health, color, fill_alpha, alpha, second, second_fill, &white);
     }
 }
 
@@ -532,6 +577,17 @@ __asm__(
     "    mov eax, 0x63501C\n"
     "    call eax\n"
     "    ret\n"
+    /* 0x59A646, stdcall (&color, r, g, b): an opaque color from 0..1 floats, in the game's byte
+     * order (it makes the bars' green, yellow and red this way). */
+    ".globl _hb_rgb\n"
+    "_hb_rgb:\n"
+    "    push dword ptr [esp+16]\n"
+    "    push dword ptr [esp+16]\n"
+    "    push dword ptr [esp+16]\n"
+    "    push dword ptr [esp+16]\n"
+    "    mov eax, 0x59A646\n"
+    "    call eax\n"
+    "    ret\n"
     ".att_syntax prefix\n");
 
 void op_health_bars_install(void)
@@ -543,7 +599,7 @@ void op_health_bars_install(void)
         static const BYTE on[] = {0xC6, 0x86, 0x38, 0x58, 0x02, 0x00, 0x01};
         patched += op_patch_bytes(SHOW_ALL_RESET, off, on, sizeof off, "health bars shown at the start");
     }
-    op_log("health bars: %d of %d sites patched (Show=%d Place=%d Colors=%d Scale=%d)", patched,
+    op_log("health bars: %d of %d sites patched (Show=%d Place=%d Colors=%d Scale=%d; heroes Bar=%d)", patched,
            op_config.health_show == SHOW_ALWAYS ? 3 : 2, op_config.health_show, op_config.health_place,
-           op_config.health_colors, op_config.health_scale);
+           op_config.health_colors, op_config.health_scale, op_config.hero_bar);
 }

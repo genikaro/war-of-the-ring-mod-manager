@@ -114,6 +114,7 @@ static void read_config(void)
     op_config.health_scale = GetPrivateProfileIntA("HealthBars", "Scale", 0, ini_path);
     op_config.log_health_bars = GetPrivateProfileIntA("Debug", "LogHealthBars", 0, ini_path);
     op_config.live_health_bars = GetPrivateProfileIntA("Debug", "LiveHealthBars", 0, ini_path);
+    op_config.hero_bar = GetPrivateProfileIntA("Heroes", "Bar", 0, ini_path);
 }
 
 BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)

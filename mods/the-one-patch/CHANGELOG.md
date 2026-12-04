@@ -4,6 +4,12 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+### Added
+
+- **Hero health bars stand out**, a new switch in a Heroes panel on the mod's page, off by
+  default: every hero you see, yours or the enemy's, always has its health bar, half as big
+  again and in a gold frame (`[Heroes] Bar`).
+
 ### Changed
 
 - The key editor's **Grid** preset also puts quick save on `F5` and quick load on `F8`, and

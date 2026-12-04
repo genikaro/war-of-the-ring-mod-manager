@@ -129,6 +129,10 @@ building on the screen, so a tent's is short and a fortress's long, and bars shr
 camera zooms out). The key now covers buildings too, and on a wide screen bars keep the size
 they have at 4:3.
 
+**Heroes easier to spot (optional).** **Hero health bars stand out**, in the Heroes panel on
+the mod's page, gives every hero you see, yours or the enemy's, its health bar at all times,
+half as big again and in a gold frame. Off by default.
+
 ## Settings
 
 `TheOnePatch.ini`, next to the DLL. The mod's page in the mod manager edits all but the
@@ -147,6 +151,7 @@ they have at 4:3.
 | `[HealthBars] Place` | `0` | `0` under units and buildings, as the game draws them; `1` above them. |
 | `[HealthBars] Colors` | `0` | `0` green, yellow or red by health; `1` the owner's player color. |
 | `[HealthBars] Scale` | `0` | `1` makes a building's bar about as wide as the building on the screen; `0` keeps the game's width for every building. |
+| `[Heroes] Bar` | `0` | `1` always shows every visible hero's health bar, half as big again and in a gold frame; `0` shows it as any other unit's. |
 | `[Debug] LogHealthBars` | `0` | `1` logs the boxes of the first units and buildings drawn, for research. |
 | `[Debug] LiveHealthBars` | `0` | `1` reads `[HealthBars]` again every second while the game runs, with `HealthBarsAboveGap` and `HealthBarsFit` (thousandths, `6` and `600`) and `HealthBarsBuildingTop` (hundredths of a building's half height, `150`), for tuning. |
 | `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
@@ -320,6 +325,10 @@ buildings 25%, both 0.76% of its height.
 | `0x4B805C` | `mov byte [esi+0x25838], 0`: the key's flag cleared when a game starts | Sets it instead with `Show=2` |
 
 Both loops size bars from the 4:3 width while `Keep4x3` is on, and skip bars off the screen.
+With `[Heroes] Bar=1` the units' loop also queues the bar of every hero the player sees (a
+Units id with `IsHero`; the type record at `+0xD0` starts with it), 1.5 × the size, after a
+gold bar 3 pixels bigger on each side (its color from the game's `0x59A646`) that makes the
+frame.
 
 **Interface effects** (`src/effects.c`). Sprite effects placed by screens (effect widgets,
 vtable `0x727500`; the pool at `0xBF7900`, drawn by `0x648594`) live in a small 3D space: the

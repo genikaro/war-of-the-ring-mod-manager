@@ -27,6 +27,7 @@ typedef struct {
     int health_scale;       /* [HealthBars] Scale: a building's bar fits its footprint */
     int log_health_bars;    /* [Debug] LogHealthBars: log the boxes of the first units and buildings */
     int live_health_bars;   /* [Debug] LiveHealthBars: read [HealthBars] again every second */
+    int hero_bar;           /* [Heroes] Bar: a hero's health bar always shown, bigger, in a gold frame */
 } OpConfig;
 
 extern OpConfig op_config;
