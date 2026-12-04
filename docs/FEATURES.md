@@ -37,32 +37,36 @@ set (`docs/screenshots/menu-after.jpg`). Make the scene fill the screen.
 **What was found** (2026-12-04, 1920 × 1080, Russian executable, screenshots from the game's
 own key):
 
-- With `Keep4x3=1` the scene is cut off by straight vertical lines exactly at x = 240 and
-  x = 1680, the edges of the 4:3 area, and everything in it is three quarters as big as without
-  the patch, about the screen's middle; the sky and a dark ground plane go on beyond the cut.
-  With `Keep4x3=0` the scene fills the screen at its full size. It looked the same with 0.1.0.
-- The main menu's world is drawn as a screen's 3D view: at `0x5C9B0F` the screen gets the view's
-  pixel rectangle from `MODEL_RECT` (`0x5EF291`), sets it as the viewport (`0x5A9671`) and draws
-  its scene into it, with the projection following the viewport's shape. The patch remaps that
-  rectangle into the 4:3 area for the cutscene speakers' heads (0.3.0); for the menu's
-  full-screen view that squeezed the viewport to 1440 pixels, and with the horizontal field of
-  view kept, the picture shrank by 0.75 both ways.
-- Two fixes aimed at the camera were tried first and taken back, as neither changed the picture:
-  keeping Hor+ out of the menu, and capping the main camera's field of view at 45° while the
-  map is `MenuScene.wor` (the current map's path, UTF-16 at `0xB6A9C4`, set by `0x48DE01`).
+- With the patch the scene is three quarters as big as without it, about the screen's middle
+  (fitted between screenshots: 1.32-1.33 both ways), and cut off by straight vertical lines
+  exactly at x = 240 and x = 1680; the sky goes on past them. With `Keep4x3=0` it once came
+  out at full size.
+- `[Debug] LogViews` (new, logs every viewport and projection the game sets) showed the menu
+  drawn full screen (viewport 1920 × 1123 from `0x556C24`) with the projection from the main
+  camera (`0x557299`) at 1312 mrad: Hor+'s 75° instead of the game's 60° (1047). tan 30° /
+  tan 37.5° = 0.753, the shrink. The game works out what is visible with its own 60°, and in a
+  75° picture that ends 75% of the way out, at the 4:3 area's edges: the cuts.
+- Hor+ widens while the console screen (5) has its visible flag set. The game makes the console
+  at startup, before the menu's scene loads (the log has "screen 5 opening" there), flag set.
+- Ruled out on the way: keeping Hor+ out of the menu by also asking whether the console is on
+  the game's list of screens on display (`0x5C5445`), taken back on a screenshot that turned
+  out to be widened anyway; a 45° cap for the menu, which was then widened over; the 3D model
+  viewport remap (`MODEL_RECT`), which the menu's world does not go through.
 
-**Design.** `op_model_rect` leaves a 3D view alone when it spans the screen's width (left edge
-at most 2 pixels in, right edge at most 2 pixels short): it is a scene behind a screen, not a
-part of its layout. The speakers' heads, inside their frames, are remapped as before. The log
-says the first time a full-screen view is kept. No setting: it is a fix.
+**Design.** `op_camera_fov` does not widen while the current map is the menu's scene: the
+current map's path (a path object at `0xB6A9B0`, its UTF-16 text inline at `+0x14`) ends in
+`MenuScene.wor`, which `0x48DE01` sets whenever the menu's scene loads. A skirmish or mission
+sets its own map first, so the battlefield widens as before. The log says the first time the
+menu keeps the game's field of view. No setting: it is a fix.
 
-**Files.** `mods/the-one-patch/src/interface.c`; the mod's `README.md` and `CHANGELOG.md`;
-`docs/screenshots/menu-after.jpg` to retake.
+**Files.** `mods/the-one-patch/src/view.c`, `src/debug_views.c` (the logger), `main.c`,
+`one_patch.h`; the mod's `README.md` and `CHANGELOG.md`; `docs/screenshots/menu-after.jpg` to
+retake.
 
-**Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene as big as with `Keep4x3=0`
-and filling the screen, the menu in the 4:3 area, the log has "interface: a 3D view as wide as
-the screen ... kept full screen". A mission cutscene: the speakers' heads still inside their
-frames.
+**Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene at full size and filling
+the screen; with `LogViews=1` the menu's projection from `557299` is 1047 mrad; the log has
+"view: the main menu's scene keeps the game's field of view". A skirmish still widens (1312),
+also after quitting back to the menu and starting another.
 
 ## Heroes easier to spot (The One Patch)
 

@@ -270,10 +270,7 @@ void __cdecl op_widget_sized(BYTE *widget, float *width)
 }
 
 /* MODEL_RECT's pixel rectangle, remapped from the stretched layout into the interface area,
- * when the model is drawn on the screen itself. A 3D view as wide as the screen keeps it: it is
- * a scene behind a screen, not a part of its layout; the main menu's world is drawn this way
- * (0x5C9B0F sets the rectangle as the viewport and the projection follows its shape), and
- * squeezed into the 4:3 area it was drawn three quarters as big, cut off at the area's edges. */
+ * when the model is drawn on the screen itself. */
 void __cdecl op_model_rect(BYTE *model, int *rect)
 {
     int w = 0, h = 0;
@@ -293,15 +290,6 @@ void __cdecl op_model_rect(BYTE *model, int *rect)
     }
     if (!target || *(int *)(target + 8) != w)
         return;
-    if (rect[0] <= 2 && rect[2] >= w - 2) {
-        static int logged_full;
-        if (!logged_full) {
-            logged_full = 1;
-            op_log("interface: a 3D view as wide as the screen (%d,%d-%d,%d) kept full screen", rect[0], rect[1],
-                   rect[2], rect[3]);
-        }
-        return;
-    }
     float interface_width = (float)h * 4.0f / 3.0f;
     float offset = ((float)w - interface_width) * 0.5f, scale = interface_width / (float)w;
     rect[0] = (int)(offset + (float)rect[0] * scale + 0.5f);

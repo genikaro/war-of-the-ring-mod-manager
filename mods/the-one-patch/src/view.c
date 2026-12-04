@@ -12,11 +12,42 @@
  * The projection setter (0x5A9550) derives the culling frustum from the same values, so what
  * is drawn and what is culled stay in step. On the battlefield only: the main menu's 3D scene
  * and the cutscenes keep the game's framing.
+ *
+ * The console screen, whose visible flag says "battlefield", is made at startup before the main
+ * menu's scene loads, flag set, so the flag alone widened the menu's scene too: [Debug] LogViews
+ * showed its projection at 1312 mrad instead of 1047. That drew the scene three quarters as big,
+ * and what the game had worked out as visible with its own 60° stopped at the 4:3 area's edges,
+ * as straight cuts. So nothing widens while the map is the menu's scene (MAP_PATH ends in
+ * MenuScene.wor, set by 0x48DE01).
  */
 #include "one_patch.h"
 
 #define CAMERA_FOV_LOAD 0x557287   /* fld dword ptr [CAMERA_FOV], in 0x557212 */
 static const BYTE camera_fov_code[6] = {0xD9, 0x05, 0x00, 0xD2, 0xB4, 0x00};
+/* The map being played: a path object in the game's setup (0xB6A9B0), its UTF-16 text inline
+ * at +0x14 (0x105 characters), copied in by 0x4033AF. */
+#define MAP_PATH 0xB6A9C4
+#define MAP_PATH_CHARS 0x105
+
+static int is_menu_scene(void)
+{
+    static const WCHAR name[] = L"menuscene.wor";
+    const int name_len = (int)(sizeof name / sizeof *name) - 1;
+    const volatile WCHAR *path = (const volatile WCHAR *)MAP_PATH;
+    int len = 0;
+    while (len < MAP_PATH_CHARS && path[len])
+        len++;
+    if (len < name_len || (len > name_len && path[len - name_len - 1] != L'\\' && path[len - name_len - 1] != L'/'))
+        return 0;
+    for (int i = 0; i < name_len; i++) {
+        WCHAR c = path[len - name_len + i];
+        if (c >= L'A' && c <= L'Z')
+            c = (WCHAR)(c - L'A' + L'a');
+        if (c != name[i])
+            return 0;
+    }
+    return 1;
+}
 
 static float x87_tan(float x)
 {
@@ -46,6 +77,14 @@ float __cdecl op_camera_fov(float fov, BYTE *camera)
     (void)camera;
     if (!op_view_widens())
         return fov;
+    if (is_menu_scene()) {
+        static int logged_menu;
+        if (!logged_menu) {
+            logged_menu = 1;
+            op_log("view: the main menu's scene keeps the game's field of view (%d mrad)", (int)(fov * 1000));
+        }
+        return fov;
+    }
     int w = 0, h = 0;
     op_screen_size(&w, &h);
     if (h <= 0 || w * 3 <= h * 4)
