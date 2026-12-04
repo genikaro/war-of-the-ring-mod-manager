@@ -1,5 +1,8 @@
-// ModManager.exe resources: the manifest (per-monitor DPI, no elevation) and version info.
-// build.ps1 compiles this with windres -F pe-i386.
+// ModManager.exe resources: the icon, the manifest (per-monitor DPI, no elevation) and version
+// info. build.ps1 compiles this with windres -F pe-i386.
+
+// The program's icon in Explorer, and the window's (main.c). tools/draw-icon.ps1 draws it.
+1 ICON "ModManager.ico"
 
 1 24 "launcher.manifest"
 

@@ -4,6 +4,44 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## An icon for the mod manager
+
+**Status: Done** (2026-12-04), for the next mod manager release. Checked on Windows 11 the same
+day: Explorer shows it on `build\ModManager.exe` in Details and Extra large icons, and the
+running window's taskbar button and its Alt+Tab tile show it. Not checked: a change of DPI while
+the window is open (the class icons keep the sizes of the start).
+
+**Goal.** `ModManager.exe` shows the plain default program icon in Explorer, on the taskbar and
+in Alt+Tab. Give it an icon of its own, drawn for the project: no art, logo or lettering from
+the game or its publishers.
+
+**Design.**
+
+- A gold ring on a dark rounded tile, in the window's own colors (the sidebar's dark blue-grey,
+  the gold of its title and frame), with a faint ember glow inside the ring. The ring is shaded
+  as polished metal, lit from the top left. From 128 px up its band carries a line of runes,
+  invented for the icon (angular strokes, no real script or inscription), cut dark into the gold
+  with a fiery glow; at 64 px they were only a rough texture, so 16-64 px show the plain ring,
+  its band made wider at 16 and 24 px.
+- `tools/draw-icon.ps1` draws it: a small renderer in C# (through `Add-Type`, in Windows
+  PowerShell) works out each pixel from the shapes, 8 × 8 samples a pixel, and writes
+  `launcher/ModManager.ico` with 16, 24, 32, 48, 64, 128 and 256 px (32-bit with alpha; 256 as
+  PNG). The script is the icon's source: change it and run it again to redraw the icon. With
+  `-Preview <file.png>` it also writes a sheet of every size.
+- `launcher/launcher.rc` names the `.ico` as icon 1, the program's icon in Explorer. The window
+  class takes it as `hIcon` (the system's large icon size, for the taskbar and Alt+Tab) and
+  `hIconSm` (the small size), loaded with `LoadImageW`, which joins `tools/imports/user32.def`.
+- The window has no system title bar (it draws its own caption, with the sidebar's title), so
+  the icon does not show over the window itself.
+
+**Files.** `tools/draw-icon.ps1` (new), `launcher/ModManager.ico` (new), `launcher/launcher.rc`,
+`launcher/main.c`, `tools/imports/user32.def`, `docs/CHANGELOG.md`, `README.md` (the layout
+table's `tools/`).
+
+**Checks.** `./build.ps1` builds; the preview sheet at every size, the 16 px one still a ring;
+`build\ModManager.exe` in Explorer (details and large icons view) shows the icon; the running
+window's taskbar button and Alt+Tab show it.
+
 ## Quick save, quick load and heroes on F-keys in Grid (The One Patch)
 
 **Status: In progress;** released in The One Patch 0.10.0 (2026-12-04). `F5` and `F8` are

@@ -1113,6 +1113,12 @@ void __cdecl start(void)
     wc.style = CS_DROPSHADOW;
     wc.lpfnWndProc = window_proc;
     wc.hInstance = instance;
+    /* The icon in launcher.rc, at the system's sizes: large for the taskbar and Alt+Tab, small
+     * wherever Windows shows the window's icon small. */
+    wc.hIcon = LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXICON),
+                          GetSystemMetrics(SM_CYICON), LR_DEFAULTCOLOR);
+    wc.hIconSm = LoadImageW(instance, MAKEINTRESOURCEW(1), IMAGE_ICON, GetSystemMetrics(SM_CXSMICON),
+                            GetSystemMetrics(SM_CYSMICON), LR_DEFAULTCOLOR);
     wc.hCursor = LoadCursorW(NULL, IDC_ARROW);
     wc.lpszClassName = L"WarOfTheRingModManager";
     RegisterClassExW(&wc);
