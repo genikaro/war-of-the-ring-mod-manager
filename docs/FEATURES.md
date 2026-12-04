@@ -6,7 +6,12 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## No crash when a saved game is loaded during a game (The One Patch)
 
-**Status: In progress.**
+**Status: In progress:** built and checked in game, not released yet. Checked on 2026-12-05
+(Russian `Rings.exe` 1.01.0011, 1920 × 1080, every option on, `[Debug] LogScreens=1`). Twelve
+saves were loaded one after another from the in-game Load menu, Evil and Good missions, with no
+crash and no crash dump. Every load logged `29 of 29 buttons found`, and the letters showed.
+From the 8th to the 12th load, the new console got the freed one's address (`0x19598FF8`) five
+times in a row, the case that crashed 0.11.0. Quitting to Windows from the game left no dump.
 
 **Goal.** In The One Patch 0.11.0, loading saved games one after another from the in-game Load
 menu sometimes froze the game on the loading screen, at about the 3rd to 6th load (2026-12-04,
