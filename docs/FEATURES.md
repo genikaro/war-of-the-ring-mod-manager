@@ -4,6 +4,57 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## No crash when a saved game is loaded during a game (The One Patch)
+
+**Status: In progress.**
+
+**Goal.** In The One Patch 0.11.0, loading saved games one after another from the in-game Load
+menu sometimes froze the game on the loading screen, at about the 3rd to 6th load (2026-12-04,
+every option on). The game's crash dialog was hidden behind the fullscreen window. The game
+without the patch never did. Stop it.
+
+**Why.** Both crash dumps (`Rings 1.01.0011 12.04.2026 9.54.18 PM.dmp` and `10.22.59 PM.dmp`)
+show the same access violation: the game's string copy (`0x6D0163`, from the set-text function
+`0x5B6E8B`) writes through `0x3F422C96` and `0xBE632A80`, which are floats, not pointers. The
+call came from the key letters (`set_text` in `op_key_letters_frame`). The widget it wrote to
+(`0x17EC3F88`, `0x1CC15308`) was no longer a button: its text pointer (`+0x1D8`) held a float.
+The log of a crashed run ends with the key letters naming a unit's abilities after the map
+loaded, without the `key letters: console screen at …, 29 of 29 buttons found` line that every
+other load has.
+
+- The key letters found the console's buttons again only when the console screen's address
+  changed. A new game frees the console with its buttons and makes a new one, and the heap can
+  put the new one at the old address. Then the letters went on writing to the old, freed buttons.
+- The patch's test that a remembered screen still exists (its memory is there, a screen vtable,
+  its Screens index at `+0x1C`) can also pass for a freed screen: the screens' base destructor
+  (`0x5C8B34`) sets the vtable to the base screen's (`0x726BD0`) and leaves the index alone.
+  Until the memory is reused, a freed console looks alive.
+
+**Design.**
+
+- `interface.c`: every screen is destroyed through the base destructor `0x5C8B34`. Each of the
+  64 screen classes' destructors calls it or jumps to it. The patch hooks its start (10 bytes:
+  `push esi; push edi; mov edi,ecx; lea eax,[edi+0x2C0]`), and the screen is forgotten there:
+  its instance no longer counts as live. Each Screens index gets a generation, counted up when
+  the screen opens (`0x5C8D2F`, which first frees its old widgets through `0x5C8BF5`) and when
+  it is freed. `op_screen_generation(screen)` gives it. The destructor is hooked whenever the
+  screen opening is (`Keep4x3=1`, or `KeysOnButtons=1`).
+- `key_letters.c`: the buttons are found again whenever the console's generation changes, not
+  only its address. With no live console, the letters touch nothing.
+- Other pointers the patch keeps: `interface.c`'s lists of edge and HUD widgets and the menu
+  band's quads only compare pointers the game passes in, and an entry is dropped when a widget
+  is made at the same address. The health bars and the heroes' glow keep none. So the key
+  letters were the only code that wrote to a freed screen's widgets.
+- No setting: it is a fix.
+
+**Files.** `mods/the-one-patch/src/interface.c`, `src/key_letters.c`, `src/one_patch.h`; the
+mod's `README.md` and `CHANGELOG.md`.
+
+**Checks.** `./build.ps1` builds. The log lists 87 of 87 interface sites patched. From the
+in-game Load menu, ten or more loads one after another never crash, and each load logs
+`key letters: console screen at …, 29 of 29 buttons found`, including a load where the address
+is the same as the last one. The letters still show on the buttons.
+
 ## An icon for the mod manager
 
 **Status: Done** (mod manager 0.5.0, 2026-12-04). Checked on Windows 11 the same day: Explorer shows it on `build\ModManager.exe` in Details and Extra large icons, and the
