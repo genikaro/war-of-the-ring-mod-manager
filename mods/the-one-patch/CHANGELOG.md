@@ -20,8 +20,9 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Fixed
 
-- On a wide screen the main menu's 3D scene fills the screen again, instead of showing the empty
-  space at the sides of its set: the wider battlefield view was used there too.
+- The main menu's 3D scene fills the screen instead of showing the empty space at the sides of
+  its set: the widescreen executable's 60° view showed more than the scene was made for, so the
+  menu now uses the original 45°.
 
 ## [0.9.0] - 2026-12-02
 

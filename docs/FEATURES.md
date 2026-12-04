@@ -29,31 +29,37 @@ select heroes 1-3.
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: In progress;** fixed on 2026-12-04, not yet seen in game.
+**Status: In progress;** built on 2026-12-04, not yet seen in game.
 
 **Goal.** On a wide screen the main menu's 3D scene shows the empty space at the sides of its
 set (`docs/screenshots/menu-after.jpg`). Zoom in until the scene fills the screen.
 
-**What was found.** A screenshot from the game with 0.9.0 (2026-12-04, 1920 × 1080, Russian
-executable) still shows the set ending exactly at the edges of the 4:3 area: the Hor+ view,
-which the menu was meant to be spared since 0.3.0. The log says why: "view: camera fov 1047 ->
-1312 mrad" comes before the first map, the menu's scene, has loaded. `op_view_widens` asked
-only whether the console screen (5) exists with its visible flag set, and the game makes it,
-flag set, before the menu's scene loads; it only puts it on display in a match. So no zoom is
-needed: the menu just has to get the game's own framing back, which fills the screen (the
-screenshots without the patch show no edges).
+**What was found.** Two screenshots from the game with 0.9.0 (2026-12-04, 1920 × 1080, Russian
+executable) show the set ending at 12.5% and 87.5% of the width. The first idea, that Hor+ was
+widening the menu too, was wrong: with widening kept out of the menu (the console also had to be
+on the game's list of screens on display, `0x5C5445`), the menu looked exactly the same, and that
+change was taken back. The cause is the game's own field of view. The projection (`0x5A9274`)
+makes a D3DX vertical-FOV matrix (`0x695D22`) and multiplies both scales by the aspect, so the
+camera's field of view is horizontal and the width seen does not depend on the aspect. The
+widescreen executable raised that field of view from the original 45° to 60° for every view; the
+menu's set, framed for about 45°, covers 75% of the width at 60° (tan 23.4° against tan 30°),
+at any aspect. The menu's scene is loaded by `0x48DE01`, which copies "MenuScene.wor" into the
+current map's path (a path object at `0xB6A9B0`, its UTF-16 text inline at `+0x14`).
 
-**Design.** The console counts as shown only while it is also in the game's list of screens on
-display (`0x7501F4`), which the game itself asks (`0x5C5445`) before it lets a screen take the
-pointer (`0x46C81B`). In a match the console is on that list, so the battlefield still widens.
-No setting: it is a fix.
+**Design.** In the camera's field of view hook (`op_camera_fov`, at `0x557287`), while the
+current map's path ends in `MenuScene.wor`, the field of view is at most 45° (785 mrad): the set
+then overfills the width a little, so no edge shows, and the view is cropped at the top and bottom
+compared with 60°. On the English executable (45°) nothing changes. The hook is now installed
+with `WidenView=0` too, since the menu needs it either way. `[Debug] MenuFov` (milliradians, read
+at start) changes the value for tuning; the log says when it first applies. No setting: it is a
+fix.
 
-**Files.** `mods/the-one-patch/src/interface.c`; the mod's `README.md` and `CHANGELOG.md`;
+**Files.** `mods/the-one-patch/src/view.c`; the mod's `README.md` and `CHANGELOG.md`;
 `docs/screenshots/menu-after.jpg` to retake.
 
 **Checks.** The main menu at 1920 × 1080, on first start and after quitting a skirmish: no set
-edges; the log has no "view: camera fov" line until a match starts. The battlefield still
-widens (75° across at 16:9), cutscenes keep their framing.
+edges, the tower and the army in view; the log has "view: main menu scene, camera fov 1047 ->
+785 mrad". The battlefield still widens (75° across at 16:9), and cutscenes keep their framing.
 
 ## Heroes easier to spot (The One Patch)
 
