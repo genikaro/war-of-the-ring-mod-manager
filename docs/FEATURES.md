@@ -6,9 +6,9 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## Hor+ with the stretched HUD and no key letters (The One Patch)
 
-**Status: In progress:** built, not checked in game yet. It will be checked in play: with
-`Keep4x3=0` and `KeysOnButtons=0`, a battle on a wide screen shows more to the sides, and the
-log has `view: camera fov … -> … mrad`.
+**Status: In progress;** released in The One Patch 0.11.1 (2026-12-05), not checked in game
+yet. It will be checked in play: with `Keep4x3=0` and `KeysOnButtons=0`, a battle on a wide
+screen shows more to the sides, and the log has `view: camera fov … -> … mrad`.
 
 **Goal.** `[Display] WidenView=1` (Hor+) did nothing when `[Interface] Keep4x3=0` and
 `[Interface] KeysOnButtons=0` were both set. A wide screen then saw the same width as 4:3 and
@@ -33,7 +33,7 @@ battle shows more to the sides, and the main menu's scene keeps the game's view.
 
 ## No crash when a saved game is loaded during a game (The One Patch)
 
-**Status: In progress:** built and checked in game, not released yet. Checked on 2026-12-05
+**Status: Done** (The One Patch 0.11.1, 2026-12-05). Checked on 2026-12-05
 (Russian `Rings.exe` 1.01.0011, 1920 × 1080, every option on, `[Debug] LogScreens=1`). Twelve
 saves were loaded one after another from the in-game Load menu, Evil and Good missions, with no
 crash and no crash dump. Every load logged `29 of 29 buttons found`, and the letters showed.

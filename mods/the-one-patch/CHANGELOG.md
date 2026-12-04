@@ -4,6 +4,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+## [0.11.1] - 2026-12-05
+
 ### Fixed
 
 - Loading a saved game during a game could crash the game, most often after a few loads in a row.
