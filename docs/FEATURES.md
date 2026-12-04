@@ -4,6 +4,33 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Hor+ with the stretched HUD and no key letters (The One Patch)
+
+**Status: In progress:** built, not checked in game yet. It will be checked in play: with
+`Keep4x3=0` and `KeysOnButtons=0`, a battle on a wide screen shows more to the sides, and the
+log has `view: camera fov … -> … mrad`.
+
+**Goal.** `[Display] WidenView=1` (Hor+) did nothing when `[Interface] Keep4x3=0` and
+`[Interface] KeysOnButtons=0` were both set. A wide screen then saw the same width as 4:3 and
+less height, as without the patch. Make Hor+ work whatever the interface settings are.
+
+**Why.** `view.c` widens the camera's field of view only while `op_view_widens()` says the
+console screen (5) is shown. That reads the console's instance, which the patch learns only from
+its hook on the screen opening (`0x5C8D2F`). With `Keep4x3=0` that hook, and the screen-freeing
+hook at `0x5C8B34` that goes with it, were installed only for the key letters. Found while
+reading the code for the load crash fix below.
+
+**Design.** With `Keep4x3=0`, `op_interface_install` installs the screen opening and freeing
+hooks when the key letters or Hor+ need them (`KeysOnButtons=1` or `WidenView=1`). They only
+remember each screen's instance; with `Keep4x3=0` nothing else in them changes the interface.
+No setting.
+
+**Files.** `mods/the-one-patch/src/interface.c`; the mod's `README.md` and `CHANGELOG.md`.
+
+**Checks.** `./build.ps1` builds. In game, with `Keep4x3=0`, `KeysOnButtons=0` and
+`WidenView=1` at 1920 × 1080: the log has `view: camera fov 1047 -> 1312 mrad` in a battle, the
+battle shows more to the sides, and the main menu's scene keeps the game's view.
+
 ## No crash when a saved game is loaded during a game (The One Patch)
 
 **Status: In progress:** built and checked in game, not released yet. Checked on 2026-12-05
@@ -43,7 +70,8 @@ other load has.
   its instance no longer counts as live. Each Screens index gets a generation, counted up when
   the screen opens (`0x5C8D2F`, which first frees its old widgets through `0x5C8BF5`) and when
   it is freed. `op_screen_generation(screen)` gives it. The destructor is hooked whenever the
-  screen opening is (`Keep4x3=1`, or `KeysOnButtons=1`).
+  screen opening is (`Keep4x3=1`, `KeysOnButtons=1`, or since the Hor+ fix above
+  `WidenView=1`).
 - `key_letters.c`: the buttons are found again whenever the console's generation changes, not
   only its address. With no live console, the letters touch nothing.
 - Other pointers the patch keeps: `interface.c`'s lists of edge and HUD widgets and the menu

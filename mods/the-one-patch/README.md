@@ -341,7 +341,10 @@ Every screen's destructor ends in the base screen's (`0x5C8B34`, `ecx` = screen)
 forgets the screen. That destructor leaves a screen vtable (the base one, `0x726BD0`) and the
 Screens index (`+0x1C`) in the freed memory, so the patch's own check of the memory could take a
 freed screen for a live one. Each screen also has a count that goes up when it opens or is freed:
-a new game's console can get the old one's address, and the count still tells them apart.
+a new game's console can get the old one's address, and the count still tells them apart. With
+`Keep4x3=0` the screen opening and freeing are still hooked for Hor+ and the key letters
+(`WidenView=1` or `KeysOnButtons=1`); before, Hor+ did nothing with both `Keep4x3` and
+`KeysOnButtons` off.
 
 Left to the game's own math, which is right for a full screen: the 3D world and what is drawn
 in it (selection circles, the selection box). Health bars are drawn there too, in screen

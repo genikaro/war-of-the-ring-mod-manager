@@ -1054,8 +1054,9 @@ static int patch_float_operand(DWORD addr, BYTE op0, BYTE op1, DWORD from, const
 void op_interface_install(void)
 {
     if (!op_config.interface_4x3) {
-        /* The key letters still need each screen's instance, and to know when it is freed. */
-        if (op_config.keys_on_buttons) {
+        /* The key letters and Hor+ (op_view_widens) still need each screen's instance, and to
+         * know when it is freed. */
+        if (op_config.keys_on_buttons || op_config.widen_view) {
             op_patch_jump(OPEN_SCREEN, open_screen_code, sizeof open_screen_code, op_open_screen_stub,
                           "screen opening");
             op_patch_jump(SCREEN_DESTRUCT, screen_destruct_code, sizeof screen_destruct_code,
