@@ -40,8 +40,18 @@ static float x87_atan(float x)
     return r;
 }
 
-void __cdecl op_effects_camera(int hud, float *params)
+/* The projection the effects get: a copy of the caller's. Both renders set the effects' projection
+ * from a struct of their own and, once the effects are drawn, set that same struct again with the
+ * old aspect put back as the projection for the rest of the frame (0x407B60, 0x407D2B). Changed in
+ * place, the struct took the effects' field of view along: the menus' scene was drawn with Hor+'s
+ * narrowed 75° after the HUD's effects, and the menus' effects themselves started from 58°. */
+static float effects_params[8];
+
+float *__cdecl op_effects_camera(int hud, const float *caller)
 {
+    float *params = effects_params;
+    for (int i = 0; i < 6; i++)
+        params[i] = caller[i];
     float fov = hud ? op_unwidened_fov(params[0]) : MENU_EFFECTS_FOV;
     if (op_config.log_screens) {
         static int logged;
@@ -61,11 +71,14 @@ void __cdecl op_effects_camera(int hud, float *params)
         params[1] /= narrow;
     }
     params[0] = fov;
+    return params;
 }
 
 DWORD op_set_projection = SET_PROJECTION;
 extern void op_menu_effects_camera_stub(void), op_hud_effects_camera_stub(void);
 
+/* The caller's parameters are replaced, in its argument slot, by the patch's copy; the caller pops
+ * the slot and does not read it again. */
 #define EFFECTS_CAMERA_STUB(name, hud) \
     ".globl _" name "\n" \
     "_" name ":\n" \
@@ -74,6 +87,7 @@ extern void op_menu_effects_camera_stub(void), op_hud_effects_camera_stub(void);
     "    push " hud "\n" \
     "    call _op_effects_camera\n" \
     "    add esp, 8\n" \
+    "    mov [esp+36], eax\n"           /* the copy, in the argument slot */ \
     "    popad\n" \
     "    jmp dword ptr [_op_set_projection]\n"
 

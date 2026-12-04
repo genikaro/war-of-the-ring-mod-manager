@@ -20,9 +20,10 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ### Fixed
 
-- On a wide screen the main menu's 3D scene fills the screen, as without the patch. The wider
-  battlefield view was used there too, which drew the scene smaller and cut it off at the sides
-  of the 4:3 area in the middle.
+- On a wide screen the main menu's 3D scene fills the screen, as without the patch. It was drawn
+  smaller and cut off at the sides of the 4:3 area in the middle: the view set up for the
+  interface's sprite effects stayed in place for the scene, and the wider battlefield view was
+  used in the menu too.
 
 ## [0.9.0] - 2026-12-02
 

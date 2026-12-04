@@ -346,7 +346,11 @@ with the game's device (`0x80E680`) itself:
 **Interface effects** (`src/effects.c`). Sprite effects placed by screens (effect widgets,
 vtable `0x727500`; the pool at `0xBF7900`, drawn by `0x648594`) live in a small 3D space: the
 camera stands at (0, −5, 0) looking along +y, z up. Their projection is copied from the last
-camera (`0x74FC30`, kept by `0x5A9550`) with the aspect set to 1.25.
+camera (`0x74FC30`, kept by `0x5A9550`) with the aspect set to 1.25. Once the effects are drawn,
+the render sets that same struct again with the old aspect put back (`0x407B60`, `0x407D2B`), as
+the projection for the rest of the frame, so the patch changes a copy and passes that instead:
+until 0.9.0 it changed the struct itself, and the narrowed field of view stayed for the main
+menu's scene, which came out three quarters as big and cut off at the 4:3 area's edges.
 
 | Address | What it is | Patch |
 | --- | --- | --- |

@@ -35,38 +35,46 @@ select heroes 1-3.
 set (`docs/screenshots/menu-after.jpg`). Make the scene fill the screen.
 
 **What was found** (2026-12-04, 1920 × 1080, Russian executable, screenshots from the game's
-own key):
+own key and `[Debug] LogViews`, new, which logs every viewport and projection the game sets):
 
 - With the patch the scene is three quarters as big as without it, about the screen's middle
   (fitted between screenshots: 1.32-1.33 both ways), and cut off by straight vertical lines
-  exactly at x = 240 and x = 1680; the sky goes on past them. With `Keep4x3=0` it once came
-  out at full size.
-- `[Debug] LogViews` (new, logs every viewport and projection the game sets) showed the menu
-  drawn full screen (viewport 1920 × 1123 from `0x556C24`) with the projection from the main
-  camera (`0x557299`) at 1312 mrad: Hor+'s 75° instead of the game's 60° (1047). tan 30° /
-  tan 37.5° = 0.753, the shrink. The game works out what is visible with its own 60°, and in a
-  75° picture that ends 75% of the way out, at the 4:3 area's edges: the cuts.
-- Hor+ widens while the console screen (5) has its visible flag set. The game makes the console
-  at startup, before the menu's scene loads (the log has "screen 5 opening" there), flag set.
-- Ruled out on the way: keeping Hor+ out of the menu by also asking whether the console is on
-  the game's list of screens on display (`0x5C5445`), taken back on a screenshot that turned
-  out to be widened anyway; a 45° cap for the menu, which was then widened over; the 3D model
-  viewport remap (`MODEL_RECT`), which the menu's world does not go through.
+  exactly at x = 240 and x = 1680; the sky goes on past them. That is a 75° picture of a scene
+  the game sized up with its own 60°: tan 30° / tan 37.5° = 0.753, and the 60° view ends 75% of
+  the way out, at the 4:3 area's edges.
+- Two patch bugs gave the menu 75°. **Hor+** widened the main camera (`0x557299`: 1312 instead of
+  1047 mrad), because the game makes the console screen, visible flag set, at startup before the
+  menu's scene loads. And **the effects' projection leaked**: both renders copy the current
+  projection into a struct of their own, set its aspect to 1.25 for the interface's sprite
+  effects (`0x407B3A` HUD, `0x407D0B` menus), and once the effects are drawn set that same
+  struct again with the old aspect put back, as the projection for the rest of the frame
+  (`0x407B60`, `0x407D2B`). `src/effects.c` narrowed the field of view in that struct itself, so
+  the "restore" set 1312 (the HUD's, 60° narrowed to the 4:3 area) or 1009 mrad (the menus',
+  45° narrowed). With Hor+ fixed the log still had 1312 from `0x407B60` in the menu, and the
+  menu looked the same.
+- Ruled out on the way: the console on the game's list of screens on display (`0x5C5445`), a 45°
+  cap for the menu, and the 3D model viewport remap (`MODEL_RECT`), which the menu's world does
+  not go through.
 
-**Design.** `op_camera_fov` does not widen while the current map is the menu's scene: the
-current map's path (a path object at `0xB6A9B0`, its UTF-16 text inline at `+0x14`) ends in
-`MenuScene.wor`, which `0x48DE01` sets whenever the menu's scene loads. A skirmish or mission
-sets its own map first, so the battlefield widens as before. The log says the first time the
-menu keeps the game's field of view. No setting: it is a fix.
+**Design.**
 
-**Files.** `mods/the-one-patch/src/view.c`, `src/debug_views.c` (the logger), `main.c`,
-`one_patch.h`; the mod's `README.md` and `CHANGELOG.md`; `docs/screenshots/menu-after.jpg` to
-retake.
+- `op_camera_fov` does not widen while the current map is the menu's scene: the current map's
+  path (a path object at `0xB6A9B0`, its UTF-16 text inline at `+0x14`) ends in
+  `MenuScene.wor`, which `0x48DE01` sets whenever the menu's scene loads. A skirmish or mission
+  sets its own map first, so the battlefield widens as before.
+- The effects' stubs copy the caller's projection parameters into the patch's own and pass that
+  copy to the projection setter, in the caller's argument slot; the game's struct keeps its field
+  of view, so its restore gives back the camera's.
+- No setting: it is a fix.
+
+**Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/debug_views.c` (the logger),
+`main.c`, `one_patch.h`; the mod's `README.md` and `CHANGELOG.md`;
+`docs/screenshots/menu-after.jpg` to retake.
 
 **Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene at full size and filling
-the screen; with `LogViews=1` the menu's projection from `557299` is 1047 mrad; the log has
-"view: the main menu's scene keeps the game's field of view". A skirmish still widens (1312),
-also after quitting back to the menu and starting another.
+the screen; with `LogViews=1` no 1312 or 1009 mrad from `407b60` or `407d2b` in the menu. In a
+skirmish the battlefield still widens and the HUD's effects (the Fate orb) and the loading
+screen's flames look as before; quitting back to the menu and starting another skirmish too.
 
 ## Heroes easier to spot (The One Patch)
 
