@@ -6,6 +6,8 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-04
+
 ### Added
 
 - `ModManager.exe` has an icon of its own, a gold ring on a dark tile, in Explorer, on the

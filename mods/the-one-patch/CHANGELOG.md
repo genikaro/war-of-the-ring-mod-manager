@@ -4,6 +4,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+## [0.11.0] - 2026-12-04
+
 ### Added
 
 - **HUD size** on the mod's page: the console at the bottom of the screen, and the tooltips

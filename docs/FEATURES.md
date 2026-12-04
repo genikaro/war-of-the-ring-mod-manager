@@ -6,8 +6,7 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## An icon for the mod manager
 
-**Status: Done** (2026-12-04), for the next mod manager release. Checked on Windows 11 the same
-day: Explorer shows it on `build\ModManager.exe` in Details and Extra large icons, and the
+**Status: Done** (mod manager 0.5.0, 2026-12-04). Checked on Windows 11 the same day: Explorer shows it on `build\ModManager.exe` in Details and Extra large icons, and the
 running window's taskbar button and its Alt+Tab tile show it. Not checked: a change of DPI while
 the window is open (the class icons keep the sizes of the start).
 
@@ -273,10 +272,13 @@ slopes and bridges, a hero dying or going out of sight, alt-tab, a big battle's 
 
 ## A smaller HUD (The One Patch)
 
-**Status: In progress;** research done 2026-12-04: it can be done. Built behind
+**Status: In progress;** released in The One Patch 0.11.0 (2026-12-04), with the checks named
+here still open. Research done 2026-12-04: it can be done. Built behind
 `[Interface] HudScale`. Checked in a skirmish at 75 % the same day: the console, its buttons,
 texts and minimap work. The tooltips were too tall (below); fixed and checked again the same
-day: they fit their text. Still open: 90 and 80 %, and the Dark side.
+day: they fit their text. Still open: 90 and 80 %, the Dark side, and the fix shipped with it
+for the list of widgets kept at the screen's edges filling up after about eight games (built,
+not yet seen in a game).
 
 **Goal.** At 1920 × 1080 the console takes the bottom quarter of the screen. Draw it smaller, at
 a scale the player picks.
