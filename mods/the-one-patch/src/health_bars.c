@@ -186,7 +186,7 @@ static float clamp01(float f)
     return f < 0.0f ? 0.0f : f > 1.0f ? 1.0f : f;
 }
 
-static int is_hero(const BYTE *type)
+int op_is_hero(const BYTE *type)
 {
     int id = I(type, 0);
     for (unsigned i = 0; i < sizeof hero_ids; i++)
@@ -221,7 +221,7 @@ static DWORD health_color(float health)
 }
 
 /* A player's color, 0 when there is no such player. */
-static int player_color(int player, DWORD *color)
+int op_player_color(int player, DWORD *color)
 {
     BYTE *players = P(PLAYERS, 4);
     if (player < 0 || player >= PLAYER_COUNT || !players)
@@ -237,7 +237,7 @@ static int player_color(int player, DWORD *color)
 static DWORD fill_color(float health, int owner)
 {
     DWORD color;
-    if (op_config.health_colors && player_color(owner, &color))
+    if (op_config.health_colors && op_player_color(owner, &color))
         return color;
     return health_color(health);
 }
@@ -311,7 +311,7 @@ void __cdecl op_unit_bars(void)
         float opaque = B(type, 0x50) ? 1.0f : 0.75f;
         int second = own && hb_unit_has_second(unit);
         int damaged = op_config.health_show == SHOW_DAMAGED && health < 1.0f;
-        int hero = op_config.hero_bar && is_hero(type);
+        int hero = op_config.hero_bar && op_is_hero(type);
         float alpha;
         if (all)
             alpha = second ? 0.75f : opaque;

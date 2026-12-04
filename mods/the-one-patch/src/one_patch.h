@@ -28,6 +28,7 @@ typedef struct {
     int log_health_bars;    /* [Debug] LogHealthBars: log the boxes of the first units and buildings */
     int live_health_bars;   /* [Debug] LiveHealthBars: read [HealthBars] again every second */
     int hero_bar;           /* [Heroes] Bar: a hero's health bar always shown, bigger, in a gold frame */
+    int hero_glow;          /* [Heroes] Glow: a soft glow in the owner's color at each hero's feet */
 } OpConfig;
 
 extern OpConfig op_config;
@@ -62,6 +63,11 @@ void op_terrain_install(void);
 void op_crashes_install(void);
 void op_loading_install(void);
 void op_health_bars_install(void);
+void op_heroes_install(void);
+/* A unit's type record (unit +0xD0) is a hero's: its Units id has IsHero set. */
+int op_is_hero(const BYTE *type);
+/* A player's color (D3DCOLOR), 0 when there is no such player. */
+int op_player_color(int player, DWORD *color);
 /* A screen's instance by Screens table index, while it exists. */
 BYTE *op_live_screen(int screen);
 /* What is selected (0x4B9C1A): 1 one of the buildings, 2 only workers, 3 one other unit, 4 a mixed

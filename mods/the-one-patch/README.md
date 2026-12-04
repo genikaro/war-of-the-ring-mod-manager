@@ -129,9 +129,10 @@ building on the screen, so a tent's is short and a fortress's long, and bars shr
 camera zooms out). The key now covers buildings too, and on a wide screen bars keep the size
 they have at 4:3.
 
-**Heroes easier to spot (optional).** **Hero health bars stand out**, in the Heroes panel on
-the mod's page, gives every hero you see, yours or the enemy's, its health bar at all times,
-half as big again and in a gold frame. Off by default.
+**Heroes easier to spot (optional).** Two switches in the Heroes panel on the mod's page, both
+off by default. **Hero health bars stand out** gives every hero you see, yours or the enemy's,
+its health bar at all times, half as big again and in a gold frame. **Glow under heroes** lights
+the ground under every hero you see with a soft glow in its owner's color, as in Warcraft III.
 
 ## Settings
 
@@ -152,6 +153,8 @@ half as big again and in a gold frame. Off by default.
 | `[HealthBars] Colors` | `0` | `0` green, yellow or red by health; `1` the owner's player color. |
 | `[HealthBars] Scale` | `0` | `1` makes a building's bar about as wide as the building on the screen; `0` keeps the game's width for every building. |
 | `[Heroes] Bar` | `0` | `1` always shows every visible hero's health bar, half as big again and in a gold frame; `0` shows it as any other unit's. |
+| `[Heroes] Glow` | `0` | `1` lights the ground under every visible hero with a soft glow in its owner's color; `0` draws none. |
+| `[Debug] HeroGlowSize`, `HeroGlowAlpha` | `220`, `255` | The glow's radius in hundredths of the hero's selection ring and its strength (0-255); read again every second with `LiveHealthBars=1`, for tuning. |
 | `[Debug] LogHealthBars` | `0` | `1` logs the boxes of the first units and buildings drawn, for research. |
 | `[Debug] LiveHealthBars` | `0` | `1` reads `[HealthBars]` again every second while the game runs, with `HealthBarsAboveGap` and `HealthBarsFit` (thousandths, `6` and `600`) and `HealthBarsBuildingTop` (hundredths of a building's half height, `150`), for tuning. |
 | `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
@@ -329,6 +332,15 @@ With `[Heroes] Bar=1` the units' loop also queues the bar of every hero the play
 Units id with `IsHero`; the type record at `+0xD0` starts with it), 1.5 × the size, after a
 gold bar 3 pixels bigger on each side (its color from the game's `0x59A646`) that makes the
 frame.
+
+**Hero glow** (`src/heroes.c`). The game has no art for a glow (its selection rings are runic
+circles, already gold or red), so the patch makes a 64 × 64 texture when it first draws, white
+with a soft halo for alpha, in Direct3D 9's managed pool, which survives a device reset. It draws
+with the game's device (`0x80E680`) itself:
+
+| Address | What it is | Patch |
+| --- | --- | --- |
+| `0x4BAFF5` calls at `0x406652`, `0x40711E` | Draws the selection rings queued by `0x4BB10F` (`edi` = the ring renderer `0x80EBE8`), in the two battlefield frame functions | First a patch of ground under every hero the player sees (the health bars' checks), 6 × 6 cells at the ground's height (`0x63501C`) plus 6 cm, tinted with the owner's color, added to the picture (additive blending), depth-tested without writing depth; every device state it changes is read before and put back after |
 
 **Interface effects** (`src/effects.c`). Sprite effects placed by screens (effect widgets,
 vtable `0x727500`; the pool at `0xBF7900`, drawn by `0x648594`) live in a small 3D space: the

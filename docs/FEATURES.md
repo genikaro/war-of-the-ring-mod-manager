@@ -56,8 +56,7 @@ widened.
 
 ## Heroes easier to spot (The One Patch)
 
-**Status: In progress.** The bar is built (2026-12-04), not yet seen in game. The glow waits
-for a decision: the game has no art for it (below).
+**Status: In progress.** The bar and the glow are built (2026-12-04), not yet seen in game.
 
 **Goal.** In a crowd a hero looks like any other unit. Two optional changes, each a switch in a
 new **Heroes** panel on the mod's page, both off by default: a hero's health bar that stands
@@ -87,9 +86,11 @@ out, and a glow in the owner's player color at the hero's feet, like Warcraft II
 - **So a glow needs a texture of the patch's own**, a soft round gradient made when the game
   starts, drawn with Direct3D 9 directly: the device is at `0x80E680` (made by `0x5A6293`,
   reset at `0x5A6F80`). After the game's rings, the patch would draw one quad per hero the
-  player sees, in its owner's color, then put back every render state it changed. It also has
-  to make its objects again when the device is reset (the game minimizes when it loses focus).
-  This is new ground for the patch, so it waits for a decision.
+  player sees, in its owner's color, then put back every render state it changed. The device is
+  made without `D3DCREATE_PUREDEVICE` (hardware or software vertex processing, multithreaded:
+  `0x5A6E34`-`0x5A6E6A`), so its state can be read back. The game itself uses the fixed-function
+  transforms (world `0x5A9419`, view `0x5A948D`, projection `0x5A957F`), and the ring draw sets
+  an identity world before its own quads (`0x59B202`, `0x5A93D1`).
 
 **Design.**
 
@@ -98,18 +99,37 @@ out, and a glow in the owner's player color at the hero's feet, like Warcraft II
   bigger on each side, full and gold (made with the game's own color function, `0x59A646`), is
   queued just before it, so the bar's black background covers its middle and leaves a 2-pixel
   gold band inside a 1-pixel black edge. Where and color follow the Health bars settings.
-- `[Heroes] Glow=1` (if built): a soft glow in the owner's color (player `+0xA4`, as the health
+- `[Heroes] Glow=1` (built): a soft glow in the owner's color (player `+0xA4`, as the health
   bars use) at the feet of every hero the player sees, own and enemy. Selection is not touched.
+  - **Texture.** Made on the first draw: 64 × 64 `A8R8G8B8`, white, its alpha a halo (a bright
+    band a little past half the radius, a faint core, nothing at the edge), in the managed pool,
+    so it survives the device being reset.
+  - **When.** The two calls of the ring draw (`0x4BAFF5` at `0x406652` and `0x40711E`) go
+    through the patch, which draws the glows first, so the crisp rings stay on top.
+  - **What.** For each hero that passes the health bars' checks (seen, alive, not hidden from
+    the player), a 6 × 6 grid centered on its position (`+0xBC0`), 2.2 × its type's selection
+    ring radius (`+0x34`), each corner at the ground's height (`0x63501C`; a unit on an object,
+    `+0x110`, gets its own height) plus 6 cm, colored with the owner's color. All heroes go in
+    one `DrawPrimitiveUP`.
+  - **How.** Additive blending (source alpha, one), depth test on, no depth writes, no culling,
+    lighting and fog off, texture × vertex color. Every render state, texture stage state,
+    sampler state, the world matrix, the texture, the shaders, the vertex format or declaration
+    and stream 0 are read before and set back after, so the game's cache of the device's state
+    stays right.
+  - `[Debug] HeroGlowSize` (hundredths of the ring radius, 220) and `HeroGlowAlpha` (255), read
+    every second with `LiveHealthBars=1`, for tuning in game.
 
-**Files.** `mods/the-one-patch/src/health_bars.c`, `main.c`, `one_patch.h`, `TheOnePatch.ini`
-(`[Heroes]`), `mod.json` (the Heroes panel, its switch, a feature); the mod's `README.md` and
-`CHANGELOG.md`. The glow would add `src/heroes.c`.
+**Files.** `mods/the-one-patch/src/health_bars.c`, `src/heroes.c` (new), `main.c`,
+`one_patch.h`, `TheOnePatch.ini` (`[Heroes]`), `mod.json` (the Heroes panel, two switches, a
+feature); the mod's `README.md` and `CHANGELOG.md`.
 
-**Checks.** With `Bar=0`, nothing changes. With it on: Aragorn in a crowd of swordsmen, a
+**Checks.** With both off, nothing changes. With the bar on: Aragorn in a crowd of swordsmen, a
 Dark hero among orcs, an enemy hero in another color; the bar is there unselected, bigger, gold
 framed, under and above (`Place`), and in player color (`Colors`); other units' bars are as
-before. For the glow, if built: it follows the hero and goes when it dies, survives alt-tab,
-and the frame rate holds in a big battle.
+before. With the glow on: it shows in the owner's color, follows the hero on slopes and
+bridges, goes when the hero dies or is out of sight, sits under the selection ring, and leaves
+the rest of the picture as it was (units, buildings, water, the HUD); it survives alt-tab; the
+frame rate holds in a big battle.
 
 ## A smaller HUD (The One Patch)
 

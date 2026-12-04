@@ -72,8 +72,8 @@
     {
       "title": { "en": "Heroes easier to spot", "ru": "Героев легче заметить" },
       "text": {
-        "en": "If you like, a hero's health bar is always shown, bigger and in a gold frame, for your heroes and the enemy's.",
-        "ru": "По желанию полоска здоровья героя видна всегда, она больше и в золотой рамке — у ваших героев и у вражеских."
+        "en": "If you like, a hero's health bar is always shown, bigger and in a gold frame, and a soft glow in its owner's color lights the ground under it, for your heroes and the enemy's.",
+        "ru": "По желанию полоска здоровья героя видна всегда, она больше и в золотой рамке, а под ним землю освещает мягкое сияние цвета владельца — у ваших героев и у вражеских."
       }
     },
     {
@@ -218,6 +218,18 @@
       "hint": {
         "en": "Every hero you see, yours or the enemy's, always has its health bar, half as big again and in a gold frame, so heroes are easy to find in a crowd.",
         "ru": "У каждого видимого героя, вашего или врага, всегда видна полоска здоровья, в полтора раза больше и в золотой рамке, так что героя легко найти в толпе."
+      }
+    },
+    {
+      "type": "toggle",
+      "section": "Heroes",
+      "key": "Glow",
+      "group": { "en": "Heroes", "ru": "Герои" },
+      "default": 0,
+      "label": { "en": "Glow under heroes", "ru": "Сияние под героями" },
+      "hint": {
+        "en": "A soft glow in its owner's color lights the ground under every hero you see, yours or the enemy's, as in Warcraft III.",
+        "ru": "Мягкое сияние цвета владельца освещает землю под каждым видимым героем, вашим или вражеским, как в Warcraft III."
       }
     }
   ]
