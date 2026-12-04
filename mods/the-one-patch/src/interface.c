@@ -14,6 +14,11 @@
  * Two exceptions: plain or black controls spanning the screen's width (the dimming behind in-game
  * menus) still cover the whole screen, and the hero portraits and the messages panel keep to the
  * screen's edges, as they do at 4:3.
+ *
+ * [Interface] HudScale draws the console smaller, and the tooltips that sit on it, about the
+ * bottom center of the 4:3 area: their widgets' tracked rectangles are scaled, their texts' sizes
+ * while the texts are laid out, and the point a screen's hit test checks is mapped back. Quads,
+ * texts, the minimap's overlays, the 3D portrait and the cooldown sweeps follow the rectangles.
  */
 #include "one_patch.h"
 
@@ -195,9 +200,96 @@ void op_screen_size(int *width, int *height)
 int op_loading_screen = -1;   /* Screens table index being loaded, or -1 */
 
 /* Widgets created by a screen that belongs at an edge, with that side (+1 right, -1 left).
- * Every widget passes WIDGET_CONSTRUCT, so a pointer reused by another widget is dropped. */
-static struct { BYTE *widget; int side; int spans; } edge_widgets[512];
+ * Every widget passes WIDGET_CONSTRUCT, so a pointer reused by another widget is dropped; and a
+ * screen's widgets are dropped when it opens again, since the game frees its screens with their
+ * widgets (a new game makes new ones), or the list would fill up after a few games. */
+static struct { BYTE *widget; int screen; int side; int spans; } edge_widgets[512];
 static int edge_widget_count;
+
+/* HudScale: the console (GameConsole.lsr: its panel is x 0, y 0.724, w 1, h 0.276) and the
+ * tooltips (GameTooltips.lsr: a panel at each side, 0.724 tall, ending where the console starts).
+ * The console's widgets above HUD_TOP, a few texts at the top right, are not part of the panel
+ * and stay. The widgets each screen creates are listed again every time it opens. */
+#define SCREEN_GAME_CONSOLE 0x05
+#define SCREEN_GAME_TOOLTIPS 0x0A
+#define HUD_TOP 0.5f
+static float hud_scale = 1.0f;
+static struct { BYTE *widget; BYTE screen; BYTE scaled; } hud_widgets[1024];
+static int hud_count;
+/* Text labels (type 2, vtable 0x7269B0) and buttons (type 1, 0x727130) lay their text out in
+ * TEXT_LAYOUT (ecx = widget, vtable +0xEC), from the text's size, a fraction of the screen's
+ * height, and its margins, fractions of the screen. A change of the widget's size lays it out
+ * again (0x5B6A94). */
+#define TEXT_LAYOUT        0x5B6EC1
+#define TEXT_LAYOUT_RESUME 0x5B6ECC   /* after push ebp; lea ebp,[esp-0x78]; sub esp,0x130 */
+static const BYTE text_layout_code[11] = {0x55, 0x8D, 0x6C, 0x24, 0x88, 0x81, 0xEC, 0x30, 0x01, 0x00, 0x00};
+#define TEXT_SIZE     0x190
+#define TEXT_MARGIN_X 0x194
+#define TEXT_MARGIN_Y 0x198
+/* Each of the nine kinds of tooltip (0x4AC179 and the others) fits its panel to its text, in the
+ * widgets' current coordinates: the height is the description's bottom + TOOLTIP_MARGIN - the
+ * panel's top, at least TOOLTIP_MIN, and 0x4AD8F5 moves the tooltip's widgets so its top is that
+ * height above TOOLTIP_BOTTOM, where the console starts; the rest of the panel is behind the
+ * console. These constants are shared with other code, so the tooltips' loads of them are pointed
+ * at the patch's own copies, which follow HudScale (fld/fadd dword ptr [address], 6 bytes). */
+#define TOOLTIP_BOTTOM 0x70C6FC   /* 0.7239583 */
+#define TOOLTIP_MIN    0x72A6F0   /* 0.2 */
+#define TOOLTIP_MARGIN 0x72A598   /* 0.01 */
+static const DWORD tooltip_bottom_sites[] = {
+    0x4AC27F, 0x4AC50B, 0x4AC605, 0x4AC999, 0x4ACD42, 0x4AD0D2, 0x4AD16A, 0x4AD4F7, 0x4AD8DD,
+};
+static const DWORD tooltip_min_sites[] = {
+    0x4AC268, 0x4AC279, 0x4AC4D3, 0x4AC5EE, 0x4AC5FF, 0x4AC982, 0x4AC993, 0x4ACD2B, 0x4ACD3C,
+    0x4AD0BB, 0x4AD0CC, 0x4AD153, 0x4AD164, 0x4AD4E0, 0x4AD4F1, 0x4AD8C6, 0x4AD8D7,
+};
+static const DWORD tooltip_margin_sites[] = {   /* the bottom margin, and a gap between rows at 0x4ACC83 */
+    0x4AC25F, 0x4AC4C7, 0x4AC5E5, 0x4AC979, 0x4ACC83, 0x4ACD22, 0x4AD0B2, 0x4AD4D7, 0x4AD8BD,
+};
+static float tooltip_bottom = 0.7239583f, tooltip_min = 0.2f, tooltip_margin = 0.01f;
+
+static int is_hud_screen(int screen)
+{
+    return screen == SCREEN_GAME_CONSOLE || screen == SCREEN_GAME_TOOLTIPS;
+}
+
+static int find_hud_widget(BYTE *widget)
+{
+    for (int i = 0; i < hud_count; i++)
+        if (hud_widgets[i].widget == widget)
+            return i;
+    return -1;
+}
+
+static void set_hud_scale(int percent)
+{
+    if (percent < 50)
+        percent = 50;
+    if (percent > 100)
+        percent = 100;
+    hud_scale = (float)percent / 100.0f;
+    tooltip_bottom = 1.0f + (*(float *)TOOLTIP_BOTTOM - 1.0f) * hud_scale;
+    tooltip_min = *(float *)TOOLTIP_MIN * hud_scale;
+    tooltip_margin = *(float *)TOOLTIP_MARGIN * hud_scale;
+}
+
+/* [Debug] LiveHudScale: HudScale again, at most once a second. The widgets take it at their next
+ * update; a text is laid out again when its widget's size changes. */
+static void read_live_hud_scale(void)
+{
+    static DWORD next_read;
+    DWORD now = GetTickCount();
+    if ((int)(now - next_read) < 0)
+        return;
+    next_read = now + 1000;
+    char ini[MAX_PATH];
+    op_mod_file(ini, "TheOnePatch.ini");
+    int percent = GetPrivateProfileIntA("Interface", "HudScale", op_config.hud_scale, ini);
+    if (percent != op_config.hud_scale) {
+        op_config.hud_scale = percent;
+        set_hud_scale(percent);
+        op_log("interface: the console at %d%% (LiveHudScale)", (int)(hud_scale * 100.0f + 0.5f));
+    }
+}
 
 /* The main menu's band of mountains: the full-width picture of SCREEN_MENU_BG_EFFECTS
  * (menu_bgeffects.lsr: x 0, w 1, centered at y 0.4977, h 0.5042) in front of its 3D scene. The
@@ -245,19 +337,33 @@ void __cdecl op_widget_constructed(BYTE *widget)
         }
     if (side && edge_widget_count < (int)(sizeof edge_widgets / sizeof *edge_widgets)) {
         edge_widgets[edge_widget_count].widget = widget;
+        edge_widgets[edge_widget_count].screen = op_loading_screen;
         edge_widgets[edge_widget_count].side = side;
         edge_widgets[edge_widget_count].spans = 0;
         edge_widget_count++;
+    }
+    int h = find_hud_widget(widget);
+    if (h >= 0)
+        hud_widgets[h] = hud_widgets[--hud_count];
+    if (is_hud_screen(op_loading_screen) && hud_count < (int)(sizeof hud_widgets / sizeof *hud_widgets)) {
+        hud_widgets[hud_count].widget = widget;
+        hud_widgets[hud_count].screen = (BYTE)op_loading_screen;
+        hud_widgets[hud_count].scaled = 0;
+        hud_count++;
     }
 }
 
 void __cdecl op_screen_loaded(int screen)
 {
     int side = screen_side(screen);
-    if (side && op_config.interface_4x3)
-        op_log("interface: screen %d kept at %s (%d widgets so far)", screen,
-               side == SIDE_FIT ? "both edges" : side > 0 ? "the right edge" : "the left edge",
+    if (side && op_config.interface_4x3) {
+        int count = 0;
+        for (int i = 0; i < edge_widget_count; i++)
+            count += edge_widgets[i].screen == screen;
+        op_log("interface: screen %d kept at %s (%d widgets; %d of all screens)", screen,
+               side == SIDE_FIT ? "both edges" : side > 0 ? "the right edge" : "the left edge", count,
                edge_widget_count);
+    }
 }
 
 /* A widget's position is re-read from its layout's animation track (WIDGET_TRACK, into a
@@ -266,6 +372,19 @@ void __cdecl op_screen_loaded(int screen)
  * from the 4:3 area's; its quads, texts and hit test all follow. */
 void __cdecl op_widget_tracked(BYTE *widget, float *rect)
 {
+    if (op_config.live_hud_scale)
+        read_live_hud_scale();
+    int h = find_hud_widget(widget);
+    if (h >= 0) {
+        /* HudScale: towards the bottom center of the 4:3 area. */
+        int scaled = hud_scale < 1.0f && (hud_widgets[h].screen == SCREEN_GAME_TOOLTIPS || rect[1] >= HUD_TOP);
+        hud_widgets[h].scaled = (BYTE)scaled;
+        if (scaled) {
+            rect[0] = 0.5f + (rect[0] - 0.5f) * hud_scale;
+            rect[1] = 1.0f + (rect[1] - 1.0f) * hud_scale;
+        }
+        return;
+    }
     int i = find_edge_widget(widget);
     float shift = i < 0 ? 0.0f : spare_half();
     if (shift == 0.0f)
@@ -283,12 +402,53 @@ void __cdecl op_widget_tracked(BYTE *widget, float *rect)
     rect[0] += (float)side * shift;
 }
 
-/* The width the widget update just read from the layout (see op_widget_tracked). */
-void __cdecl op_widget_sized(BYTE *widget, float *width)
+/* The size the widget update just read from the layout (see op_widget_tracked). */
+void __cdecl op_widget_sized(BYTE *widget, float *width, float *height)
 {
+    int h = find_hud_widget(widget);
+    if (h >= 0) {
+        if (hud_widgets[h].scaled) {
+            *width *= hud_scale;
+            *height *= hud_scale;
+        }
+        return;
+    }
     int i = find_edge_widget(widget);
     if (i >= 0 && edge_widgets[i].spans)
         *width += 2.0f * spare_half();
+}
+
+/* TEXT_LAYOUT for a scaled widget: its text's size and margins scaled while it runs. */
+static struct { BYTE *widget; float size, margin_x, margin_y; } text_saved[4];
+static int text_depth;
+
+void __cdecl op_text_layout_begin(BYTE *widget)
+{
+    int depth = text_depth++;
+    if (depth >= (int)(sizeof text_saved / sizeof *text_saved))
+        return;
+    text_saved[depth].widget = NULL;
+    int h = find_hud_widget(widget);
+    if (h < 0 || !hud_widgets[h].scaled)
+        return;
+    text_saved[depth].widget = widget;
+    text_saved[depth].size = F(widget, TEXT_SIZE);
+    text_saved[depth].margin_x = F(widget, TEXT_MARGIN_X);
+    text_saved[depth].margin_y = F(widget, TEXT_MARGIN_Y);
+    F(widget, TEXT_SIZE) *= hud_scale;
+    F(widget, TEXT_MARGIN_X) *= hud_scale;
+    F(widget, TEXT_MARGIN_Y) *= hud_scale;
+}
+
+void __cdecl op_text_layout_end(void)
+{
+    int depth = --text_depth;
+    if (depth >= (int)(sizeof text_saved / sizeof *text_saved) || !text_saved[depth].widget)
+        return;
+    BYTE *widget = text_saved[depth].widget;
+    F(widget, TEXT_SIZE) = text_saved[depth].size;
+    F(widget, TEXT_MARGIN_X) = text_saved[depth].margin_x;
+    F(widget, TEXT_MARGIN_Y) = text_saved[depth].margin_y;
 }
 
 /* MODEL_RECT's pixel rectangle, remapped from the stretched layout into the interface area,
@@ -440,7 +600,6 @@ void __cdecl op_place_control(BYTE *control)
 static DWORD *screen_instances[0x60];
 #define SCREEN_VISIBLE 0x31   /* byte: the screen is shown */
 #define SCREEN_MENU_LOADING_SCREEN 0x00
-#define SCREEN_GAME_CONSOLE 0x05
 
 #define SCREEN_INDEX 0x1C     /* the Screens table index OPEN_SCREEN stored */
 
@@ -480,7 +639,8 @@ int op_view_widens(void)
 
 /* SCREEN_HIT_TEST (ecx = screen, normalized point x, y on the stack) checks the point against
  * hit rectangles made when the screen opened, which stay where the layout put them. For a
- * screen kept at an edge, the point moves back by the same shift its widgets moved by. */
+ * screen kept at an edge, the point moves back by the same shift its widgets moved by; for the
+ * console and the tooltips, by the HudScale their widgets were scaled by. */
 void __cdecl op_hit_point(DWORD *instance, float *x)
 {
     for (int screen = 0; screen < (int)(sizeof screen_instances / sizeof *screen_instances); screen++)
@@ -488,6 +648,16 @@ void __cdecl op_hit_point(DWORD *instance, float *x)
             int side = screen_side(screen);
             if (side == 1 || side == -1)
                 *x -= (float)side * spare_half();
+            if (is_hud_screen(screen) && hud_scale < 1.0f) {
+                float *y = x + 1;
+                if (screen == SCREEN_GAME_CONSOLE && *y < HUD_TOP)
+                    return;   /* the texts at the top right, not scaled */
+                float layout_x = 0.5f + (*x - 0.5f) / hud_scale, layout_y = 1.0f + (*y - 1.0f) / hud_scale;
+                if (screen == SCREEN_GAME_CONSOLE && layout_y < HUD_TOP)
+                    layout_x = layout_y = -10.0f;   /* above the panel: nothing of the console */
+                *x = layout_x;
+                *y = layout_y;
+            }
             return;
         }
 }
@@ -500,6 +670,15 @@ void __cdecl op_note_screen(int screen, DWORD *instance)
             screen_instances[other] = NULL;
     if (screen >= 0 && screen < count)
         screen_instances[screen] = instance;
+    /* The widgets of the screen's last opening are gone. */
+    if (screen_side(screen))
+        for (int i = edge_widget_count - 1; i >= 0; i--)
+            if (edge_widgets[i].screen == screen)
+                edge_widgets[i] = edge_widgets[--edge_widget_count];
+    if (is_hud_screen(screen))
+        for (int i = hud_count - 1; i >= 0; i--)
+            if (hud_widgets[i].screen == screen)
+                hud_widgets[i] = hud_widgets[--hud_count];
     if (op_config.log_screens) {
         DWORD *vtable = (DWORD *)instance[0];
         op_log("screen %d opening: instance %08x vtable %08x +4c=%06x +74=%06x +13c=%06x", screen,
@@ -512,8 +691,9 @@ extern void op_open_screen_stub(void), op_widget_construct_stub(void), op_widget
     op_widget_size_stub(void), op_model_rect_stub(void), op_hit_test_stub(void);
 DWORD op_hit_test_resume = SCREEN_HIT_TEST_RESUME;
 DWORD op_widget_track = WIDGET_TRACK, op_track_return, op_widget_size = WIDGET_SIZE, op_size_return,
-      op_model_rect_fn = MODEL_RECT, op_model_return;
-float *op_track_rect, *op_size_width;
+      op_model_rect_fn = MODEL_RECT, op_model_return, op_text_layout_resume = TEXT_LAYOUT_RESUME;
+float *op_track_rect, *op_size_width, *op_size_height;
+extern void op_text_layout_stub(void);
 extern void op_layout_size_stub(void), op_mouse_size_stub(void), op_control_quad_stub(void),
     op_glyph_stub(void), op_text_box_left_stub(void), op_text_box_right_stub(void),
     op_pointer_arg_c_stub(void), op_pointer_arg_10_stub(void), op_pointer_field_stub(void),
@@ -709,19 +889,39 @@ __asm__(
     "    push ecx\n"
     "    push ecx\n"
     "    jmp dword ptr [_op_hit_test_resume]\n"
-    /* WIDGET_SIZE, then the width of spanning widgets. edi = &width. */
+    /* WIDGET_SIZE, then the size of spanning and scaled widgets. edi = &width, esi = &height. */
     ".globl _op_widget_size_stub\n"
     "_op_widget_size_stub:\n"
     "    pop dword ptr [_op_size_return]\n"
     "    mov dword ptr [_op_size_width], edi\n"
+    "    mov dword ptr [_op_size_height], esi\n"
     "    call dword ptr [_op_widget_size]\n"
     "    push eax\n"
+    "    push dword ptr [_op_size_height]\n"
     "    push dword ptr [_op_size_width]\n"
     "    push ebx\n"
     "    call _op_widget_sized\n"
-    "    add esp, 8\n"
+    "    add esp, 12\n"
     "    pop eax\n"
     "    jmp dword ptr [_op_size_return]\n"
+    /* TEXT_LAYOUT (thiscall, no arguments) between op_text_layout_begin and _end. */
+    ".globl _op_text_layout_stub\n"
+    "_op_text_layout_stub:\n"
+    "    push ecx\n"
+    "    push ecx\n"
+    "    call _op_text_layout_begin\n"
+    "    add esp, 4\n"
+    "    mov ecx, dword ptr [esp]\n"
+    "    call 2f\n"
+    "    push eax\n"
+    "    call _op_text_layout_end\n"
+    "    pop eax\n"
+    "    add esp, 4\n"
+    "    ret\n"
+    "2:  push ebp\n"                                  /* the replaced instructions */
+    "    lea ebp, [esp-0x78]\n"
+    "    sub esp, 0x130\n"
+    "    jmp dword ptr [_op_text_layout_resume]\n"
     /* MODEL_RECT (eax = model, esi = &rect), then the remap. */
     ".globl _op_model_rect_stub\n"
     "_op_model_rect_stub:\n"
@@ -796,6 +996,15 @@ static int patch_run_with_call6(DWORD addr, const BYTE expect[6], const void *st
     return op_patch_bytes(addr, expect, code, 6, what);
 }
 
+/* Points the float an instruction "op dword ptr [from]" (two opcode bytes, 6 in all) reads at to. */
+static int patch_float_operand(DWORD addr, BYTE op0, BYTE op1, DWORD from, const float *to, const char *what)
+{
+    BYTE expect[6] = {op0, op1}, code[6] = {op0, op1};
+    *(DWORD *)(expect + 2) = from;
+    *(DWORD *)(code + 2) = (DWORD)to;
+    return op_patch_bytes(addr, expect, code, 6, what);
+}
+
 void op_interface_install(void)
 {
     if (!op_config.interface_4x3) {
@@ -849,5 +1058,21 @@ void op_interface_install(void)
     patched += op_patch_call(MINIMAP_FRAME_SITE, LOCK_VERTICES, op_frame_remap_stub, "minimap camera frame");
     patched += op_patch_call(COOLDOWN_UNLOCK_SITE, UNLOCK_VERTICES, op_cooldown_remap_stub, "ability cooldowns");
     total += 3;
+    set_hud_scale(op_config.hud_scale);
+    patched += op_patch_jump(TEXT_LAYOUT, text_layout_code, sizeof text_layout_code, op_text_layout_stub,
+                             "text layout size");
+    total++;
+    for (unsigned i = 0; i < sizeof tooltip_bottom_sites / sizeof *tooltip_bottom_sites; i++, total++)
+        patched += patch_float_operand(tooltip_bottom_sites[i], 0xD9, 0x05, TOOLTIP_BOTTOM, &tooltip_bottom,
+                                       "tooltip bottom");
+    for (unsigned i = 0; i < sizeof tooltip_min_sites / sizeof *tooltip_min_sites; i++, total++)
+        patched += patch_float_operand(tooltip_min_sites[i], 0xD9, 0x05, TOOLTIP_MIN, &tooltip_min,
+                                       "tooltip least height");
+    for (unsigned i = 0; i < sizeof tooltip_margin_sites / sizeof *tooltip_margin_sites; i++, total++)
+        patched += patch_float_operand(tooltip_margin_sites[i], 0xD8, 0x05, TOOLTIP_MARGIN, &tooltip_margin,
+                                       "tooltip margin");
     op_log("interface: 4:3, %d of %d sites patched", patched, total);
+    if (hud_scale < 1.0f || op_config.live_hud_scale)
+        op_log("interface: the console and the tooltips at %d%%%s", (int)(hud_scale * 100.0f + 0.5f),
+               op_config.live_hud_scale ? " (LiveHudScale)" : "");
 }

@@ -4,6 +4,17 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+### Added
+
+- **HUD size** on the mod's page: the console at the bottom of the screen, and the tooltips
+  over it, at 90, 80 or 75 % of their size, so more of the battlefield shows
+  (`[Interface] HudScale`).
+
+### Fixed
+
+- After about eight games without restarting, the hero portraits could stop keeping to the right
+  edge of a wide screen, the messages to the left, and the cutscenes' bars could stop spanning it.
+
 ## [0.10.0] - 2026-12-04
 
 ### Added

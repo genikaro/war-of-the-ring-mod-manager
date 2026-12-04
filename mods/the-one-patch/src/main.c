@@ -102,6 +102,8 @@ static void read_config(void)
     op_config.height = GetPrivateProfileIntA("Display", "Height", 0, ini_path);
     op_config.widen_view = GetPrivateProfileIntA("Display", "WidenView", 1, ini_path);
     op_config.interface_4x3 = GetPrivateProfileIntA("Interface", "Keep4x3", 1, ini_path);
+    op_config.hud_scale = GetPrivateProfileIntA("Interface", "HudScale", 100, ini_path);
+    op_config.live_hud_scale = GetPrivateProfileIntA("Debug", "LiveHudScale", 0, ini_path);
     op_config.log_screens = GetPrivateProfileIntA("Debug", "LogScreens", 0, ini_path);
     op_config.show_keys = GetPrivateProfileIntA("Interface", "ShowKeys", 1, ini_path);
     op_config.keys_on_buttons = GetPrivateProfileIntA("Interface", "KeysOnButtons", 1, ini_path);
@@ -133,10 +135,10 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
 
     op_log("The One Patch 0.10.0");
     read_config();
-    op_log("config: Width=%d Height=%d WidenView=%d Keep4x3=%d ShowKeys=%d KeysOnButtons=%d ResponsiveOrders=%d "
-           "FastLoading=%d",
-           op_config.width, op_config.height, op_config.widen_view, op_config.interface_4x3, op_config.show_keys,
-           op_config.keys_on_buttons, op_config.responsive_orders, op_config.fast_loading);
+    op_log("config: Width=%d Height=%d WidenView=%d Keep4x3=%d HudScale=%d ShowKeys=%d KeysOnButtons=%d "
+           "ResponsiveOrders=%d FastLoading=%d",
+           op_config.width, op_config.height, op_config.widen_view, op_config.interface_4x3, op_config.hud_scale,
+           op_config.show_keys, op_config.keys_on_buttons, op_config.responsive_orders, op_config.fast_loading);
 
     /* Report true pixels even when Windows scales the desktop. */
     SetProcessDPIAware();

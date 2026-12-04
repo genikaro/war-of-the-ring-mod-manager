@@ -15,6 +15,8 @@ typedef struct {
     int height;
     int widen_view;         /* [Display] WidenView: Hor+, a wide screen shows more to the sides */
     int interface_4x3;      /* [Interface] Keep4x3: draw menus and the HUD in a centered 4:3 area */
+    int hud_scale;          /* [Interface] HudScale: the console and tooltips, percent of their size, 50-100 */
+    int live_hud_scale;     /* [Debug] LiveHudScale: read HudScale again every second */
     int log_screens;        /* [Debug] LogScreens: log each screen as it opens (Screens table index) */
     int show_keys;          /* [Interface] ShowKeys: the key in tooltip titles */
     int keys_on_buttons;    /* [Interface] KeysOnButtons: the key drawn on each button */

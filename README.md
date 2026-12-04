@@ -55,6 +55,8 @@ show, where and in which color: here above, in the player's color, and as wide a
 - **A wider view on wide screens** (Hor+), instead of the 4:3 width with less above and below.
 - **Menus and the HUD in their true shape**, centered, with hero portraits and messages at the
   screen's edges and long labels fitting their buttons.
+- **A smaller HUD** if you like: the console at 90, 80 or 75 % of its size, to see more of the
+  battlefield.
 - **Responsive orders:** in single player, units act on an order within 0.2 s instead of
   0.4-0.6 s later, as if over a slow connection.
 - **Every key changeable:** all 204 keys the game lets you change, grouped, with search, clash

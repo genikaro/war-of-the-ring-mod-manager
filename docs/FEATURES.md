@@ -235,53 +235,80 @@ slopes and bridges, a hero dying or going out of sight, alt-tab, a big battle's 
 
 ## A smaller HUD (The One Patch)
 
-**Status: Planned;** research started 2026-12-04. So far it looks possible (below); a
-prototype in game decides.
+**Status: In progress;** research done 2026-12-04: it can be done. Built behind
+`[Interface] HudScale`. Checked in a skirmish at 75 % the same day: the console, its buttons,
+texts and minimap work. The tooltips were too tall (below); fixed and checked again the same
+day: they fit their text. Still open: 90 and 80 %, and the Dark side.
 
-**Found so far.**
+**Goal.** At 1920 × 1080 the console takes the bottom quarter of the screen. Draw it smaller, at
+a scale the player picks.
 
-- The console is one screen, `SCREEN_GAME_CONSOLE` (5, `GameConsole.lsr`): the minimap, the
-  action panel, the portraits and the resources are its widgets. The hero portraits (12) and
-  the messages (60) are screens of their own and already keep to the edges. The tooltips (10)
-  sit over the console and would have to move down with it.
+**Found.**
+
+- The console is one screen, `SCREEN_GAME_CONSOLE` (5, `GameConsole.lsr`, 216 widgets): the
+  minimap, the action panel, the portraits and the resources. Its panel is `x 0, y 0.724, w 1,
+  h 0.276` of the 4:3 area; all but four widgets lie below `y 0.5`. The four above are small
+  texts at the top right (`x 0.747-1, y 0-0.143`) that are not part of the panel. The hero
+  portraits (12) and the messages (60) are screens of their own and already keep to the edges.
+  The tooltips (10, `GameTooltips.lsr`) are two panels, left and right, each `0.724` tall and
+  ending where the console starts, so a tooltip sits on top of the console's side panel.
+- **Every widget is placed from its layout's tracks** (`0x5DBE63` position, `0x5DBF25` size,
+  absolute, re-read on every update by `0x5CE9FF`, which every widget class calls). Both are
+  already hooked (`op_widget_tracked`, `op_widget_sized`). A widget's `SetSize` passes the size
+  on to its quads (pictures: `0x5CE828` to `0x5DCCAE`).
+- **A text's size is a fraction of the screen height** kept per widget: text labels (type 2,
+  vtable `0x7269B0`) and buttons (type 1, `0x727130`) keep it at `+0x190`, with margins at
+  `+0x194` and `+0x198`; their layout (`0x5B6EC1`, reached through vtable `+0xEC`) turns it into
+  pixels (`0x5D1C2B`: height × size). `SetSize` (`0x5B6A94`) lays the text out again whenever the
+  size changes. The key letters are the buttons' own texts, so they follow.
 - **Whether the pointer is over the interface** is not a fixed region. `0x46C90A` turns the
   pointer into normalized coordinates and `0x46C81B` asks each visible screen's hit test
-  (vtable `+0x13C`, `0x5CA0FB`) in turn; `0x4958A7` does the same for one screen. That hit test
-  is already hooked (`SCREEN_HIT_TEST`) to move the point for screens 12 and 60, so a scaled
-  console can move it back the same way. Clicks on the console and the boundary between console
-  and battlefield then follow the smaller console.
-- Still open: whether a text's size is kept per widget (buttons have one at `+0x190`, a
-  fraction of the screen) so it can shrink with its box; and the minimap's overlays and clicks,
-  which the patch remaps in x only.
+  (vtable `+0x13C`, `0x5CA0FB`) in turn; `0x4958A7` does the same for one screen. The hit test
+  uses rectangles made when the screen opened, where the layout put them; it is already hooked
+  (`SCREEN_HIT_TEST`) for screens 12 and 60.
+- **The minimap's overlays** (`0x498A83` and the others) are placed from the minimap widget's
+  current rectangle (`+0x50`, `+0x54`, `+0x64`, `+0x68`), so they follow a scaled minimap. So do
+  the 3D portrait (`MODEL_RECT`) and the cooldown sweeps (the button's rectangle).
 
-**Goal.** At 1920 × 1080 the console takes the bottom quarter of the screen. Find out whether it
-can be drawn smaller, and if so, offer a scale.
+**Design.** `[Interface] HudScale`, a percentage of the game's size (100, the default; 50-100),
+as a list under Display on the mod's page (100, 90, 80, 75 %), used while `Keep4x3` is on. In
+`src/interface.c`:
 
-**Research first, ending in a go or no-go written here.** The patch already handles every way
-the console reaches the screen (`src/interface.c`): widget creation, the tracked position and
-size, quads, text, screen hit tests, the mouse handlers, the minimap overlays, the cooldown
-sweeps and 3D model viewports. Moving the hero portraits and the messages to the screen's edges
-works per screen (`screen_side`); scaling the console's widgets about the bottom center
-(rect' = anchor + (rect − anchor) × s) would work the same way. To find out:
+- The widgets created while screens 5 and 10 open are remembered (a list started again each
+  time the screen opens).
+- In `op_widget_tracked`, a console widget whose layout puts it below `y 0.5`, and every tooltip
+  widget, moves towards the bottom center of the 4:3 area: `x' = 0.5 + (x − 0.5) × s`,
+  `y' = 1 + (y − 1) × s`. `op_widget_sized` scales its width and height by `s`. The texts at the
+  top right stay where they are.
+- `0x5B6EC1` is wrapped: for such a widget, the text size and margins are scaled by `s` while it
+  lays its text out, and put back after.
+- `op_hit_point` maps the point back for screens 5 and 10:
+  `x = 0.5 + (x' − 0.5) / s`, `y = 1 + (y' − 1) / s` (for the console only below `y 0.5`, and a
+  point that maps above the panel's widgets hits nothing).
+- `[Debug] LiveHudScale=1` reads `HudScale` again every second while the game runs, to compare
+  scales in one game.
 
-- which Screens indices make up the console (5 and the screens it opens), from `LogScreens`;
-- whether a text's size is a fraction of the screen kept per widget, so it can scale with its
-  box;
-- what decides that the pointer is over the HUD (`0x46C6ED`, `0x46C73F`, `0x46C90A`): the
-  widgets, or a fixed region;
-- the minimap's overlays and clicks (they remap x today and would need y and a scale), the
-  selected unit's 3D portrait, the cooldown sweep and the key letters' size.
+**The tooltips' height.** At 75 % a tooltip with a short text was a third taller than its
+content. Each of the nine kinds of tooltip (`0x4AC179` and the others) places its own widgets:
+the rows under the title by code, then the panel's height is the description's bottom + 0.01
+(`0x72A598`) - the panel's top, at least 0.2 (`0x72A6F0`), and `0x4AD8F5` moves every widget so
+the panel's top is that height above 0.7239583 (`0x70C6FC`), the game's console top; the rest of
+the panel hides behind the console. Those three are the game's shared constants, unscaled, so the
+smaller console left a gap of (1 − s) × 0.276 and the least height stayed 0.2. The tooltips' 35
+loads of them (`fld`/`fadd dword ptr [address]`) now read the patch's own copies: the console's
+top at the scale, `1 + (0.7239583 − 1) × s`, and `0.2 × s`, `0.01 × s`.
 
-**Design, if it can be done.** `[Interface] HudScale`, a percentage (100, the default, 90, 80,
-75), as a list under Display on the mod's page, used while `Keep4x3` is on. The hero portraits
-and the messages keep their places at the edges.
+The hero portraits and the messages keep their places at the edges.
 
-**Files.** `mods/the-one-patch/src/interface.c`, `src/key_letters.c`, `one_patch.h`, `main.c`,
-`TheOnePatch.ini`, `mod.json`; the mod's `README.md` and `CHANGELOG.md`.
+**Files.** `mods/the-one-patch/src/interface.c`, `one_patch.h`, `main.c`, `TheOnePatch.ini`,
+`mod.json`; the mod's `README.md` and `CHANGELOG.md`.
 
 **Checks.** At each scale, on both sides: every console button is clicked where it is drawn,
 text fits, the minimap's dots, clicks and camera frame line up, a click just above the console
-reaches the battlefield, and tooltips, cooldown sweeps and key letters fit their buttons.
+reaches the battlefield, and tooltips, cooldown sweeps and key letters fit their buttons. Things
+that might not follow and need a look: widgets the game moves by code rather than by their
+tracks, the action panel's progress bars, and parts drawn by the item tracks of `0x5DC036`
+(types 8 and 11).
 
 ## Key presets Original and Grid; import and export (mod manager, The One Patch)
 

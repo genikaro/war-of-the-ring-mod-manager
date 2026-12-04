@@ -36,6 +36,12 @@ screen instead:
 - the **hero portraits** stay at the right edge and the **messages** at the top-left corner,
   the same distance from the screen's edge as at 4:3; the portraits can be clicked there.
 
+**A smaller HUD, if you like.** **HUD size** on the mod's page (`[Interface] HudScale`) draws
+the console at the bottom of the screen at 90, 80 or 75 % of its size, centered on the bottom
+edge, so more of the battlefield shows above it. The tooltips that sit on the console shrink
+with it. Its buttons, texts, key letters, minimap, 3D portrait and cooldown sweeps all follow,
+and clicks land on what is drawn.
+
 **The loading screen's flames burn on the runes.** Two flames etch the ring, one along the top
 row of runes and one along the bottom row, from the ring's left end to its right. The game
 draws them with whatever field of view the last 3D camera had. That is 45° only on the first
@@ -146,6 +152,7 @@ as big.
 | `[Display] Width`, `Height` | `0` | Render resolution in pixels; `0` uses the desktop's. |
 | `[Display] WidenView` | `1` | `1` shows more to the sides on a wide screen (Hor+); `0` keeps the game's view. |
 | `[Interface] Keep4x3` | `1` | `1` keeps menus and the HUD 4:3 and centered; `0` stretches them as the game does. |
+| `[Interface] HudScale` | `100` | The console and the tooltips over it, in percent of the game's size (**HUD size** on the mod's page: 100, 90, 80 or 75); anything from 50 to 100 works. Used while `Keep4x3=1`. |
 | `[Interface] ShowKeys` | `1` | `1` ends a button's tooltip title with its key; `0` leaves the titles as the game writes them. Not on the mod's page yet. |
 | `[Interface] KeysOnButtons` | `1` | `1` draws each button's key over its icon (**Keys on buttons** on the mod's page); `0` draws none. |
 | `[Game] ResponsiveOrders` | `1` | `1` carries out single player orders at the next turn (**Responsive orders** on the mod's page); `0` keeps the game's two turns of delay. |
@@ -157,6 +164,7 @@ as big.
 | `[Heroes] Bar` | `0` | `1` puts a gold frame around a hero's health bar, which shows when any unit's would; `0` leaves it like any other unit's. |
 | `[Heroes] Glow` | `0` | `1` lights the ground under every visible hero with a soft glow in its owner's color; `0` draws none. |
 | `[Debug] HeroGlowSize`, `HeroGlowAlpha` | `220`, `255` | The glow's radius in hundredths of the hero's selection ring and its strength (0-255); read again every second with `LiveHealthBars=1`, for tuning. |
+| `[Debug] LiveHudScale` | `0` | `1` reads `[Interface] HudScale` again every second while the game runs, to compare sizes in one game. |
 | `[Debug] LogHealthBars` | `0` | `1` logs the boxes of the first units and buildings drawn, for research. |
 | `[Debug] LiveHealthBars` | `0` | `1` reads `[HealthBars]` again every second while the game runs, with `HealthBarsAboveGap` and `HealthBarsFit` (thousandths, `6` and `600`) and `HealthBarsBuildingTop` (hundredths of a building's half height, `150`), for tuning. |
 | `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
@@ -209,6 +217,10 @@ Health bars, at 1920×1080 on 2026-11-29, in a skirmish on each side: the game's
 defaults; Always from a game's start, with `\` hiding units' and buildings' bars; When damaged
 showing a hurt building and hiding full ones; Above over infantry, Ents, tents, towers and a
 fortress; player colors; fitted bars from a tent's to a fortress's.
+
+HUD size at 75 %, at 1920×1080 on 2026-12-04, in a Light skirmish: the console, its buttons,
+texts, key letters and minimap; tooltips on buildings, orders and abilities, fitted to their
+text and sitting on the console.
 
 The English `Rings.exe` 1.01.0011 without the widescreen fix (SHA-256 `1874e8c3…4dd3ac`), on
 2026-11-29, started from the mod manager 0.3.0 with the English game's files: every patch site
@@ -293,13 +305,34 @@ every widget starts in `0x5CE8B9` with its normalized rectangle at `+0x50`…`+0
 update re-reads its position from the layout's animation track (`0x5DBE63`, called from the
 widget update `0x5CE9FF`; the size from `0x5DBF25` right after). Widgets created while
 `SCREEN_GAME_CONSOLE_HERO_PORTRAITS` (12) or `SCREEN_GAME_CONSOLE_MESSAGES` (60) opens are
-remembered with their side, and their tracked x is moved by half the spare width, so their
+remembered with their side (a screen's are forgotten when it opens again: opening one first frees
+its widgets, `0x5C8BF5`, and a new game opens them all anew), and their tracked x is moved by
+half the spare width, so their
 quads and texts follow. For `SCREEN_CINEMATIC_BARS` (57), widgets starting at the left edge
 move left and grow by the spare width, so the bars span the screen; the others stay put. A
 screen's own hit test
 (`0x5CA0FB`) checks the pointer against rectangles made when it opened (a list at `+0x2C0`);
 for screens 12 and 60 the point moves back by the same shift first, so clicks reach the moved
 widgets.
+
+**A smaller HUD** (`HudScale` = s < 1). The widgets created while `SCREEN_GAME_CONSOLE` (5) or
+`SCREEN_GAME_TOOLTIPS` (10) opens are listed again each time the screen opens. A tooltip widget,
+and a console widget whose tracked y is below 0.5 (all but a few texts at the top right), is
+moved towards the bottom center of the 4:3 area, `x' = 0.5 + (x − 0.5) × s`,
+`y' = 1 + (y − 1) × s`, and its tracked size is multiplied by s. Its quads, the minimap's
+overlays (`0x498A83` and the others read the minimap widget's `+0x50`…`+0x68`), the 3D portrait
+and the cooldown sweeps follow the rectangle. Text labels (vtable `0x7269B0`) and buttons
+(`0x727130`) keep their text's size, a fraction of the screen height, at `+0x190` and its margins
+at `+0x194` and `+0x198`; their text layout `0x5B6EC1` (vtable `+0xEC`) runs with those scaled
+by s and put back after, and `0x5B6A94` lays a text out again whenever its widget's size changes.
+The hit test's point is mapped back for screens 5 and 10, `x = 0.5 + (x' − 0.5) / s`,
+`y = 1 + (y' − 1) / s`; for the console only below y 0.5, and a point that maps above its panel
+hits nothing, so a click just above the smaller console reaches the battlefield. Each of the nine
+kinds of tooltip (`0x4AC179` and the others) fits its panel to its text by code: the height is
+the description's bottom + 0.01 − the panel's top, at least 0.2, and `0x4AD8F5` moves the
+tooltip's widgets so its top is that height above 0.7239583, where the game's console starts.
+Those are constants the game shares with other code (`0x72A598`, `0x72A6F0`, `0x70C6FC`), so the
+tooltips' 35 loads of them read the patch's own copies instead, scaled with the console.
 
 The battlefield view widens only while the console screen (5) is shown. The patch checks that
 screen's visible byte only while the remembered instance is still there: starting a new game
