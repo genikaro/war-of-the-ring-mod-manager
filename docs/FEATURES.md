@@ -29,7 +29,9 @@ select heroes 1-3.
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: In progress;** the cause is found and fixed (2026-12-04), not yet seen in game.
+**Status: In progress.** The shrink is fixed and checked in game (2026-12-04: the menu's
+scene is at the same size as with `Keep4x3=0`, fitted 1.00). Left: the mountains still end at a
+straight line (below); the terrain fix for that is built, not yet seen in game.
 
 **Goal.** On a wide screen the main menu's 3D scene shows the empty space at the sides of its
 set (`docs/screenshots/menu-after.jpg`). Make the scene fill the screen.
@@ -52,6 +54,15 @@ own key and `[Debug] LogViews`, new, which logs every viewport and projection th
   the "restore" set 1312 (the HUD's, 60° narrowed to the 4:3 area) or 1009 mrad (the menus',
   45° narrowed). With Hor+ fixed the log still had 1312 from `0x407B60` in the menu, and the
   menu looked the same.
+- With both fixed, the mountains still ended at a straight vertical line at x = 236, while the
+  soldiers in front went on past it (with `Keep4x3=0`: no line). The terrain keeps a list of
+  its visible patches and remakes it only when the camera moves (see "Terrain drawn at the start
+  of a game"); the patch's terrain fix answers "moved" when the view changes, but only once the
+  camera is placed on the map, which the menu's camera never is. So the menu's list stays as it
+  was made while the scene loaded, from the loading screen's leftover frustum. The terrain fix
+  now also works while the map is the menu's scene. Not yet known: whether the menu's frame is
+  one of the two that ask the camera (`0x405FCB`, `0x4069FE`; the frame is picked by the game's
+  state at `0xB4DAF0` in `0x4083xx`) or the third, `0x407780`, which never remakes the list.
 - Ruled out on the way: the console on the game's list of screens on display (`0x5C5445`), a 45°
   cap for the menu, and the 3D model viewport remap (`MODEL_RECT`), which the menu's world does
   not go through.
@@ -67,7 +78,7 @@ own key and `[Debug] LogViews`, new, which logs every viewport and projection th
   of view, so its restore gives back the camera's.
 - No setting: it is a fix.
 
-**Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/debug_views.c` (the logger),
+**Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/terrain.c`, `src/debug_views.c` (the logger),
 `main.c`, `one_patch.h`; the mod's `README.md` and `CHANGELOG.md`;
 `docs/screenshots/menu-after.jpg` to retake.
 

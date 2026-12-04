@@ -29,7 +29,7 @@ static const BYTE camera_fov_code[6] = {0xD9, 0x05, 0x00, 0xD2, 0xB4, 0x00};
 #define MAP_PATH 0xB6A9C4
 #define MAP_PATH_CHARS 0x105
 
-static int is_menu_scene(void)
+int op_is_menu_scene(void)
 {
     static const WCHAR name[] = L"menuscene.wor";
     const int name_len = (int)(sizeof name / sizeof *name) - 1;
@@ -77,7 +77,7 @@ float __cdecl op_camera_fov(float fov, BYTE *camera)
     (void)camera;
     if (!op_view_widens())
         return fov;
-    if (is_menu_scene()) {
+    if (op_is_menu_scene()) {
         static int logged_menu;
         if (!logged_menu) {
             logged_menu = 1;

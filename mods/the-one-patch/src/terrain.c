@@ -42,8 +42,11 @@ int __cdecl op_camera_moved(BYTE *camera)
     int moved;
     __asm__ volatile("call *%2" : "=a"(moved) : "0"(camera), "r"(fn) : "memory", "cc");
     moved &= 0xFF;
-    /* Placed on a loaded map: the game has made the list once already. */
-    if (!camera[CAMERA_ENABLED] || !*(volatile DWORD *)MAP)
+    /* Placed on a loaded map: the game has made the list once already. The main menu's scene
+     * never places its camera, and its list was made while it loaded, from whatever frustum the
+     * loading screen left (with Keep4x3, its effects' narrowed one): its mountains stopped at a
+     * straight line, x = 236 of 1920, while the soldiers in front went on. */
+    if ((!camera[CAMERA_ENABLED] && !op_is_menu_scene()) || !*(volatile DWORD *)MAP)
         return moved;
     const volatile BYTE *now = (const volatile BYTE *)VIEW_STATE;
     int same = 1;
