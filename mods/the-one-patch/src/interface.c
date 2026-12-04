@@ -53,6 +53,11 @@ static const DWORD quad_sites[] = { 0x5DCC2D, 0x5DCC8C, 0x5DCD09, 0x5DCD47, 0x5D
 #define OPEN_SCREEN        0x5C8D2F
 #define OPEN_SCREEN_RESUME 0x5C8D35   /* after push esi; push edi; mov edi,[esp+0xC] */
 static const BYTE open_screen_code[6] = {0x56, 0x57, 0x8B, 0x7C, 0x24, 0x0C};
+/* Every screen's destructor ends in SCREEN_DESTRUCT (ecx = screen), the base screen's: it sets
+ * the base vtable (0x726BD0) and frees the widgets, and keeps the Screens index at +0x1C. */
+#define SCREEN_DESTRUCT        0x5C8B34
+#define SCREEN_DESTRUCT_RESUME 0x5C8B3E   /* after push esi; push edi; mov edi,ecx; lea eax,[edi+0x2C0] */
+static const BYTE screen_destruct_code[10] = {0x56, 0x57, 0x8B, 0xF9, 0x8D, 0x87, 0xC0, 0x02, 0x00, 0x00};
 /* Every widget (button, image, text, list...) starts in WIDGET_CONSTRUCT (esi = widget), which
  * sets its normalized rectangle: x +0x50, y +0x54, w +0x64, h +0x68. Quads, texts, clones and
  * the pointer's hit test all follow that rectangle. */
@@ -596,15 +601,20 @@ void __cdecl op_place_control(BYTE *control)
     }
 }
 
-/* Each screen's instance, by Screens table index, as OPEN_SCREEN saw it. */
+/* Each screen's instance, by Screens table index, as OPEN_SCREEN saw it, and a count that goes
+ * up each time the screen opens or is freed: each time its widgets are new or gone. */
 static DWORD *screen_instances[0x60];
+static unsigned screen_generations[0x60];
+#define SCREEN_COUNT ((int)(sizeof screen_instances / sizeof *screen_instances))
 #define SCREEN_VISIBLE 0x31   /* byte: the screen is shown */
 #define SCREEN_MENU_LOADING_SCREEN 0x00
 
 #define SCREEN_INDEX 0x1C     /* the Screens table index OPEN_SCREEN stored */
 
-/* The game frees screens (starting a new game frees the console), so a remembered instance
- * may be gone: it counts only while its memory is still there and still holds that screen. */
+/* The game frees screens (starting a new game frees the console). SCREEN_DESTRUCT forgets a
+ * freed screen; should that site be skipped, a remembered instance still counts only while its
+ * memory is there and holds that screen. (A freed screen passes that test until its memory is
+ * reused, and a new one can get the old one's address: see op_screen_generation.) */
 static BYTE *live_screen(int screen)
 {
     DWORD *instance = screen_instances[screen];
@@ -620,7 +630,24 @@ static BYTE *live_screen(int screen)
 
 BYTE *op_live_screen(int screen)
 {
-    return screen >= 0 && screen < (int)(sizeof screen_instances / sizeof *screen_instances) ? live_screen(screen) : NULL;
+    return screen >= 0 && screen < SCREEN_COUNT ? live_screen(screen) : NULL;
+}
+
+unsigned op_screen_generation(int screen)
+{
+    return screen >= 0 && screen < SCREEN_COUNT ? screen_generations[screen] : 0;
+}
+
+/* SCREEN_DESTRUCT: the screen and its widgets are being freed. */
+void __cdecl op_screen_freed(DWORD *instance)
+{
+    for (int screen = 0; screen < SCREEN_COUNT; screen++)
+        if (screen_instances[screen] == instance) {
+            screen_instances[screen] = NULL;
+            screen_generations[screen]++;
+            if (op_config.log_screens)
+                op_log("screen %d freed: instance %08x", screen, (DWORD)instance);
+        }
 }
 
 static int screen_visible(int screen)
@@ -643,7 +670,7 @@ int op_view_widens(void)
  * console and the tooltips, by the HudScale their widgets were scaled by. */
 void __cdecl op_hit_point(DWORD *instance, float *x)
 {
-    for (int screen = 0; screen < (int)(sizeof screen_instances / sizeof *screen_instances); screen++)
+    for (int screen = 0; screen < SCREEN_COUNT; screen++)
         if (screen_instances[screen] == instance && (int)instance[SCREEN_INDEX / 4] == screen) {
             int side = screen_side(screen);
             if (side == 1 || side == -1)
@@ -664,12 +691,16 @@ void __cdecl op_hit_point(DWORD *instance, float *x)
 
 void __cdecl op_note_screen(int screen, DWORD *instance)
 {
-    int count = (int)(sizeof screen_instances / sizeof *screen_instances);
-    for (int other = 0; other < count; other++)   /* a freed screen's memory, reused */
-        if (screen_instances[other] == instance)
+    for (int other = 0; other < SCREEN_COUNT; other++)   /* a freed screen's memory, reused */
+        if (other != screen && screen_instances[other] == instance) {
             screen_instances[other] = NULL;
-    if (screen >= 0 && screen < count)
+            screen_generations[other]++;
+        }
+    /* Opening first frees the widgets of the screen's last opening (0x5C8BF5). */
+    if (screen >= 0 && screen < SCREEN_COUNT) {
         screen_instances[screen] = instance;
+        screen_generations[screen]++;
+    }
     /* The widgets of the screen's last opening are gone. */
     if (screen_side(screen))
         for (int i = edge_widget_count - 1; i >= 0; i--)
@@ -686,8 +717,10 @@ void __cdecl op_note_screen(int screen, DWORD *instance)
     }
 }
 
-DWORD op_open_screen_resume = OPEN_SCREEN_RESUME, op_widget_construct_resume = WIDGET_CONSTRUCT_RESUME;
-extern void op_open_screen_stub(void), op_widget_construct_stub(void), op_widget_track_stub(void),
+DWORD op_open_screen_resume = OPEN_SCREEN_RESUME, op_widget_construct_resume = WIDGET_CONSTRUCT_RESUME,
+      op_screen_destruct_resume = SCREEN_DESTRUCT_RESUME;
+extern void op_open_screen_stub(void), op_screen_destruct_stub(void), op_widget_construct_stub(void),
+    op_widget_track_stub(void),
     op_widget_size_stub(void), op_model_rect_stub(void), op_hit_test_stub(void);
 DWORD op_hit_test_resume = SCREEN_HIT_TEST_RESUME;
 DWORD op_widget_track = WIDGET_TRACK, op_track_return, op_widget_size = WIDGET_SIZE, op_size_return,
@@ -860,6 +893,19 @@ __asm__(
     "    push edi\n"
     "    mov edi, dword ptr [esp+0xC]\n"
     "    jmp dword ptr [_op_open_screen_resume]\n"
+    /* SCREEN_DESTRUCT (ecx = screen): the screen forgotten, then the game's destructor. */
+    ".globl _op_screen_destruct_stub\n"
+    "_op_screen_destruct_stub:\n"
+    "    pushad\n"
+    "    push ecx\n"
+    "    call _op_screen_freed\n"
+    "    add esp, 4\n"
+    "    popad\n"
+    "    push esi\n"                                  /* the replaced instructions */
+    "    push edi\n"
+    "    mov edi, ecx\n"
+    "    lea eax, [edi+0x2C0]\n"
+    "    jmp dword ptr [_op_screen_destruct_resume]\n"
     /* WIDGET_TRACK, then the edge shift. eax = &rect at the call site; not reentrant, which is
      * fine: it runs on the game's thread and does not call back into widget updates. */
     ".globl _op_widget_track_stub\n"
@@ -1008,10 +1054,14 @@ static int patch_float_operand(DWORD addr, BYTE op0, BYTE op1, DWORD from, const
 void op_interface_install(void)
 {
     if (!op_config.interface_4x3) {
-        /* The key letters still need each screen's instance. */
-        if (op_config.keys_on_buttons)
+        /* The key letters and Hor+ (op_view_widens) still need each screen's instance, and to
+         * know when it is freed. */
+        if (op_config.keys_on_buttons || op_config.widen_view) {
             op_patch_jump(OPEN_SCREEN, open_screen_code, sizeof open_screen_code, op_open_screen_stub,
                           "screen opening");
+            op_patch_jump(SCREEN_DESTRUCT, screen_destruct_code, sizeof screen_destruct_code,
+                          op_screen_destruct_stub, "screen freeing");
+        }
         op_log("interface: stretched to the screen (Keep4x3=0)");
         return;
     }
@@ -1020,6 +1070,8 @@ void op_interface_install(void)
         patched += op_patch_call(quad_sites[i], BUILD_QUAD, op_control_quad_stub, "control placement");
     patched += op_patch_jump(OPEN_SCREEN, open_screen_code, sizeof open_screen_code, op_open_screen_stub,
                              "screen opening");
+    patched += op_patch_jump(SCREEN_DESTRUCT, screen_destruct_code, sizeof screen_destruct_code,
+                             op_screen_destruct_stub, "screen freeing");
     patched += op_patch_jump(WIDGET_CONSTRUCT, widget_construct_code, sizeof widget_construct_code,
                              op_widget_construct_stub, "widget creation");
     patched += op_patch_call(WIDGET_TRACK_SITE, WIDGET_TRACK, op_widget_track_stub, "widget position");
@@ -1027,7 +1079,7 @@ void op_interface_install(void)
     patched += op_patch_call(MODEL_RECT_SITE, MODEL_RECT, op_model_rect_stub, "3D model viewport");
     patched += op_patch_jump(SCREEN_HIT_TEST, screen_hit_test_code, sizeof screen_hit_test_code,
                              op_hit_test_stub, "screen hit test");
-    total += 4;
+    total += 5;
     total += 2;
     for (unsigned i = 0; i < sizeof text_layout_sites / sizeof *text_layout_sites; i++, total++)
         patched += op_patch_call(text_layout_sites[i], GET_RENDER_SIZE, op_layout_size_stub, "text layout");

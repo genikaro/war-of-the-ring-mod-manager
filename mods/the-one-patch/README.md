@@ -337,6 +337,14 @@ tooltips' 35 loads of them read the patch's own copies instead, scaled with the 
 The battlefield view widens only while the console screen (5) is shown. The patch checks that
 screen's visible byte only while the remembered instance is still there: starting a new game
 frees the console, and 0.3.0 read the freed memory and could crash on the game's first frame.
+Every screen's destructor ends in the base screen's (`0x5C8B34`, `ecx` = screen), where the patch
+forgets the screen. That destructor leaves a screen vtable (the base one, `0x726BD0`) and the
+Screens index (`+0x1C`) in the freed memory, so the patch's own check of the memory could take a
+freed screen for a live one. Each screen also has a count that goes up when it opens or is freed:
+a new game's console can get the old one's address, and the count still tells them apart. With
+`Keep4x3=0` the screen opening and freeing are still hooked for Hor+ and the key letters
+(`WidenView=1` or `KeysOnButtons=1`); before, Hor+ did nothing with both `Keep4x3` and
+`KeysOnButtons` off.
 
 Left to the game's own math, which is right for a full screen: the 3D world and what is drawn
 in it (selection circles, the selection box). Health bars are drawn there too, in screen
@@ -444,7 +452,10 @@ key (`FORCEATTACKMOVE_MODIFIER`) on Force attack in slot 8, which no key presses
 title, GameConsole 8100, gets it too), and workers Harvest in slot 7 and the build page in the
 console's middle (buttons
 `0x68`-`0x76`, from the side's build list at `0xBC1468`). Otherwise the buttons get their font
-back, with no text, so other panels that reuse them show no letters. See
+back, with no text, so other panels that reuse them show no letters. The buttons are looked up
+in the console screen again each time it opens or is freed (the count above), not only when its
+address changes: 0.11.0 went on writing to a freed console's buttons when the new console had
+the same address, and loading a saved game during a game could crash. See
 [HOTKEYS.md](HOTKEYS.md).
 
 **Responsive orders** (`src/orders.c`). Orders collect in a buffer (`0xB5070C`); at each turn

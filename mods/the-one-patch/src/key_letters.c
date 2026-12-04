@@ -36,6 +36,11 @@
  * A slot that already draws a text (font not -1) is taken only when that text is a key's name,
  * such as a fixed "F1", and gets it back afterwards; any other text is left alone and logged.
  *
+ * The buttons are looked up again each time the console screen opens or is freed
+ * (op_screen_generation), not only when its address changes: a new game frees the console with
+ * its buttons, and the new console can get the old one's address. Writing to the old buttons
+ * then crashed the game (0.11.0, loading a saved game during a game).
+ *
  * [Interface] KeysOnButtons=0 turns the letters off (the Settings window's "Keys on buttons").
  * [Debug] KeyFont, KeySize, KeyAlignH, KeyAlignV, KeyMarginX, KeyMarginY (thousandths of the
  * screen) change the look while the game runs; KeyTune=1 also logs each console screen's widgets.
@@ -162,6 +167,7 @@ typedef struct {
 
 static Target targets[TARGET_COUNT];
 static BYTE *console_screen;
+static unsigned console_generation;   /* op_screen_generation when the targets were found */
 
 static struct {
     int font, size, align_h, align_v, margin_x, margin_y, tune;
@@ -680,9 +686,12 @@ void __cdecl op_key_letters_frame(void)
         read_look();
 
     BYTE *screen = op_live_screen(CONSOLE_SCREEN);
-    if (screen != console_screen) {
-        /* A new console: the old one's widgets are gone with it, so they are not released. */
+    unsigned generation = op_screen_generation(CONSOLE_SCREEN);
+    if (screen != console_screen || generation != console_generation) {
+        /* A new console, or none: the last one's widgets are gone, even when the new console
+         * has the same address, so they are not released. */
         console_screen = screen;
+        console_generation = generation;
         if (!screen)
             return;
         if (look.tune)

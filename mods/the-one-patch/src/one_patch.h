@@ -77,6 +77,9 @@ int op_is_hero(const BYTE *type);
 int op_player_color(int player, DWORD *color);
 /* A screen's instance by Screens table index, while it exists. */
 BYTE *op_live_screen(int screen);
+/* Goes up each time the screen opens or is freed: its widgets are then new or gone, even when a
+ * new instance has the address of the last one. */
+unsigned op_screen_generation(int screen);
 /* What is selected (0x4B9C1A): 1 one of the buildings, 2 only workers, 3 one other unit, 4 a mixed
  * group, 5-6 other panels; 0 outside a match. */
 int op_selection_kind(void);

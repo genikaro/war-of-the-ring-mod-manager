@@ -4,6 +4,13 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+### Fixed
+
+- Loading a saved game during a game could crash the game, most often after a few loads in a row.
+  The game froze on the loading screen, with its crash message hidden behind it.
+- **Wider view on wide screens** did nothing while the menus and HUD were stretched
+  (`Keep4x3=0`) and **Keys on buttons** was off.
+
 ## [0.11.0] - 2026-12-04
 
 ### Added
