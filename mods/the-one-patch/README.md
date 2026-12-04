@@ -17,7 +17,8 @@ stretched.
 field of view, so a 16:9 screen used to see the same width as 4:3 and less height. The patch
 widens the camera on the battlefield instead: the vertical view is the 4:3 one and the sides
 show more (60° → 75° horizontally at 16:9). The main menu's 3D scene and cutscenes keep the
-game's framing.
+game's framing; the main menu's scene loses the six small volcanoes its map places in mid-air,
+which on a wide screen hang in the sky.
 
 **Menus and the HUD keep their 4:3 shape.** The interface is laid out in normalized
 coordinates for a 4:3 screen and was stretched to the width of a wide screen. With the patch it
@@ -161,7 +162,7 @@ as big.
 | `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
 | `[Debug] KeyFont`, `KeySize`, `KeyAlignH`, `KeyAlignV`, `KeyMarginX`, `KeyMarginY` | `2`, `30`, `1`, `1`, `4`, `3` | The look of the keys on the buttons: Fonts table id, text size and margins in thousandths of the screen, and the game's alignment values. Read every couple of seconds, so they can be changed while the game runs. `KeyTune=1` also logs the console's widgets. |
 | `[Debug] LogViews` | `0` | `1` logs every distinct viewport and projection the game sets, with the address of the call, for research. |
-| `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
+| `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports, moving quads and the main menu's band quads. |
 
 `Hotkeys.ini`, also next to the DLL, is written by the key editor and by the patch when the
 game saves a profile's keys. It lists the keys that differ from the game's, by the names in
@@ -265,6 +266,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 | Address | What it is | Patch |
 | --- | --- | --- |
 | `0x557212` | Main camera: field of view (`0xB4D200`, horizontal, radians) and aspect → projection (`0x5A9274`) and culling frustum (`0x5A9550`) | The field of view it loads at `0x557287` is widened so the vertical view is the 4:3 one, while the console screen is shown (its instance's byte `+0x31`) and the map is not the main menu's scene (the current map's path, UTF-16 at `0xB6A9C4`, ends in `MenuScene.wor`, set by `0x48DE01`) |
+| `0x412ADF` (`MAP_LOAD`) returning at `0x412AB0` | A map has loaded | When it is the main menu's scene on a screen wider than 4:3, its six "Mini Volcano" objects (Objects record 39 at an object's `+0xF0`; the objects in play are listed at `0xBD9150`) are deleted with `0x4D6FD1` (`ecx` = `0xBD9148`), as `ObjectDeleteObject` (`0x4C82D8`) does: the map places them in mid-air, and on a wide screen they hang in the sky |
 
 **Interface** (`src/interface.c`). `GET_RENDER_SIZE` (`0x5A6453`, `ecx` = &width, `eax` =
 &height) answers the screen size to everything. The patched sites lay the interface out in a
@@ -272,7 +274,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 
 | Where | What it does |
 | --- | --- |
-| `0x5DD183` calls in `0x5DCBC4`, `0x5DCC34`, `0x5DCCAE`, `0x5DCD12`, `0x5DCD50` | A quad's pixel rectangle (`+0x84`…`+0x94`) is redone from its normalized one (`+0x74`…`+0x80`) before its four screen-space vertices are built; a quad without art (`+0x9C` = 0) covering the whole width keeps the whole screen, and so does one tinted black (`+0xF4`) that stops at most 0.01 short of either edge, with or without art (the Load and Save menus' dimming stops 2 pixels short), and so do the full-width quads placed while a widget of `SCREEN_MENU_BG_EFFECTS` (24) updates: the main menu's band of mountains in front of its 3D scene, which must be stretched as the scene is (in the 4:3 area its mountains ended in straight lines and the scene's volcanoes came off them) |
+| `0x5DD183` calls in `0x5DCBC4`, `0x5DCC34`, `0x5DCCAE`, `0x5DCD12`, `0x5DCD50` | A quad's pixel rectangle (`+0x84`…`+0x94`) is redone from its normalized one (`+0x74`…`+0x80`) before its four screen-space vertices are built; a quad without art (`+0x9C` = 0) covering the whole width keeps the whole screen, and so does one tinted black (`+0xF4`) that stops at most 0.01 short of either edge, with or without art (the Load and Save menus' dimming stops 2 pixels short), and so do the quads `SCREEN_MENU_BG_EFFECTS` (24) places while it opens, whatever their width, while the map is the main menu's scene: the two halves of the menu's band of mountains in front of its 3D scene (x -0.001 w 0.499 and x 0.497 w 0.504), which must be stretched as the scene is, across and, about the middle of the scene's viewport (1.0402 screen heights tall, `0x70CF10`), up and down by the same width / 4:3 width, since the scene is its 4:3 picture made bigger (in the 4:3 area its mountains ended in straight lines; stretched only across, as the game does, the scene's volcanoes hung in the sky above them) |
 | `0x5D2880`, `0x5D0E97` | Lays out a text line: left edge = width × anchor (`+0x2C`), aligned; then places each glyph |
 | `0x5D183F` | A text box's clip rectangle |
 | `0x5D2189`, `0x5D200E`, `0x5D230F`, `0x5D2489`, `0x5D0AE9` | Text measuring for word wrap and the caret |

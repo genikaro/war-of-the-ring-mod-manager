@@ -50,6 +50,10 @@ void op_screen_size(int *width, int *height);
 int op_view_widens(void);
 /* A field of view as the game set it, if it is the one Hor+ last widened it to. */
 float op_unwidened_fov(float fov);
+/* The current map is the main menu's scene (MenuScene.wor). */
+int op_is_menu_scene(void);
+/* A map has loaded: on a wide screen the main menu's scene loses its floating volcanoes. */
+void op_menu_scene_loaded(void);
 
 void op_resolution_install(void);
 void op_view_install(void);

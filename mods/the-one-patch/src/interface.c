@@ -25,9 +25,17 @@
  * op_place_control redoes the pixel x and width from the normalized rectangle. */
 static const DWORD quad_sites[] = { 0x5DCC2D, 0x5DCC8C, 0x5DCD09, 0x5DCD47, 0x5DCD88 };
 #define CONTROL_NX 0x74
+#define CONTROL_NY 0x78
 #define CONTROL_NW 0x7C
-#define CONTROL_PX 0x84
+#define CONTROL_NH 0x80
+#define CONTROL_PX 0x84   /* the five functions set x = width * nx, y = height * ny, w, h alike */
+#define CONTROL_PY 0x88
 #define CONTROL_PW 0x90
+#define CONTROL_PH 0x94
+/* The main menu's 3D scene is drawn in a viewport as wide as the screen and this many screen
+ * heights tall (1.0402, read at 0x556C08 by the menu camera's viewport set-up, 0x556BB8), its
+ * projection centered on it. */
+#define MENU_VIEW_HEIGHT 0x70CF10
 #define CONTROL_ART_STATE 0x9C   /* the control's art set, 0 when it has none */
 #define CONTROL_COLOR     0xF4   /* ARGB, copied into the vertices */
 /* How far from the screen's edges a black quad may stop and still span its width: the game's
@@ -194,26 +202,16 @@ static int edge_widget_count;
 /* The main menu's band of mountains: the full-width picture of SCREEN_MENU_BG_EFFECTS
  * (menu_bgeffects.lsr: x 0, w 1, centered at y 0.4977, h 0.5042) in front of its 3D scene. The
  * scene fills the screen with the game's horizontal field of view, so the band has to be
- * stretched across the screen as the game draws it, or the scene's volcanoes come off their
- * mountains and the mountains end in straight lines at the 4:3 area's edges. The screen's widgets
- * are remembered as it opens; a full-width quad placed while one of them updates (its position
- * comes through op_widget_tracked just before) is the band's, and is mapped to the whole screen.
- * (A picture's quad keeps the width it got when the screen opened, so widening the widget does
- * not stretch it.) */
+ * stretched across the screen as the game draws it, and grow as much up and down (the scene is its
+ * 4:3 picture made bigger), or the scene's volcanoes float above its mountains and the mountains
+ * end in straight lines at the 4:3 area's edges. The quads the screen
+ * places while it opens are the band's (in pieces, none full width: at x -0.001 and 0.497, still
+ * 0 wide then); they are remembered, whatever their width, and while the current map is the
+ * menu's scene each is mapped to the whole screen as the game maps it. (Widening the widget does
+ * not stretch them: a picture's quads take their size from the picture.) */
 #define SCREEN_MENU_BG_EFFECTS 0x18
-static BYTE *backdrop_widgets[8];
-static int backdrop_widget_count;
 static BYTE *backdrop_controls[16];
 static int backdrop_count;
-static BYTE *updating_widget;   /* the widget whose update is placing its quads */
-
-static int backdrop_widget_index(BYTE *widget)
-{
-    for (int i = 0; i < backdrop_widget_count; i++)
-        if (backdrop_widgets[i] == widget)
-            return i;
-    return -1;
-}
 
 static int find_edge_widget(BYTE *widget)
 {
@@ -239,13 +237,6 @@ static float spare_half(void)
 
 void __cdecl op_widget_constructed(BYTE *widget)
 {
-    updating_widget = NULL;   /* a widget being made is not an update */
-    int b = backdrop_widget_index(widget);
-    if (b >= 0)
-        backdrop_widgets[b] = backdrop_widgets[--backdrop_widget_count];
-    if (op_loading_screen == SCREEN_MENU_BG_EFFECTS &&
-        backdrop_widget_count < (int)(sizeof backdrop_widgets / sizeof *backdrop_widgets))
-        backdrop_widgets[backdrop_widget_count++] = widget;
     int side = screen_side(op_loading_screen);
     for (int i = 0; i < edge_widget_count; i++)
         if (edge_widgets[i].widget == widget) {
@@ -275,7 +266,6 @@ void __cdecl op_screen_loaded(int screen)
  * from the 4:3 area's; its quads, texts and hit test all follow. */
 void __cdecl op_widget_tracked(BYTE *widget, float *rect)
 {
-    updating_widget = widget;
     int i = find_edge_widget(widget);
     float shift = i < 0 ? 0.0f : spare_half();
     if (shift == 0.0f)
@@ -370,19 +360,40 @@ static int backdrop_index(BYTE *control)
     return -1;
 }
 
-/* A full-width quad placed while one of the band's widgets updates is the band's. */
-static void note_backdrop(BYTE *control, int full_width)
+/* The quads placed while screen 24 opens are the band's (a new opening starts the list again);
+ * one placed while another screen opens has had its memory reused. Returns 1 for a band quad to
+ * map across the screen. */
+static int note_backdrop(BYTE *control)
 {
+    static int opening;
     int i = backdrop_index(control);
-    if (i < 0 && full_width && op_loading_screen < 0 && updating_widget &&
-        backdrop_widget_index(updating_widget) >= 0 &&
-        backdrop_count < (int)(sizeof backdrop_controls / sizeof *backdrop_controls)) {
-        backdrop_controls[backdrop_count++] = control;
-        op_log("interface: the main menu's band of mountains (quad %d) spans the screen", backdrop_count);
-    } else if (i >= 0 && op_loading_screen >= 0 && op_loading_screen != SCREEN_MENU_BG_EFFECTS) {
-        /* Its memory now belongs to a quad of another screen. */
-        backdrop_controls[i] = backdrop_controls[--backdrop_count];
+    if (op_loading_screen == SCREEN_MENU_BG_EFFECTS) {
+        if (!opening) {
+            opening = 1;
+            backdrop_count = 0;
+            i = -1;
+        }
+        if (i < 0 && backdrop_count < (int)(sizeof backdrop_controls / sizeof *backdrop_controls)) {
+            backdrop_controls[backdrop_count++] = control;
+            if (op_config.log_screens)
+                op_log("interface: band quad %08x (x %d, w %d thousandths) placed as screen 24 opens", (DWORD)control,
+                       (int)(F(control, CONTROL_NX) * 1000), (int)(F(control, CONTROL_NW) * 1000));
+        }
+        return 1;
     }
+    opening = 0;
+    if (i >= 0 && op_loading_screen >= 0) {
+        backdrop_controls[i] = backdrop_controls[--backdrop_count];
+        return 0;
+    }
+    if (i < 0 || !op_is_menu_scene())
+        return 0;
+    static int logged;
+    if (!logged && F(control, CONTROL_NW) > 0.0f) {
+        logged = 1;
+        op_log("interface: the main menu's band of mountains spans the screen (%d quads)", backdrop_count);
+    }
+    return 1;
 }
 
 void __cdecl op_place_control(BYTE *control)
@@ -397,17 +408,28 @@ void __cdecl op_place_control(BYTE *control)
     float offset = ((float)w - interface_width) * 0.5f;
     float nx = F(control, CONTROL_NX), nw = F(control, CONTROL_NW);
     int full_width = nx <= 0.001f && nx + nw >= 0.999f;
-    note_backdrop(control, full_width);
+    int band = note_backdrop(control);
     int nearly_full_width = nx <= SPAN_SLACK && nx + nw >= 1.0f - SPAN_SLACK;
     int no_art = *(DWORD *)(control + CONTROL_ART_STATE) == 0;
     DWORD color = *(DWORD *)(control + CONTROL_COLOR);
     int black = (color & 0xF0F0F0) == 0;   /* red, green and blue each at most 0x0F */
-    if ((full_width && no_art) || (nearly_full_width && black) || (full_width && backdrop_index(control) >= 0)) {
+    if ((full_width && no_art) || (nearly_full_width && black) || band) {
         /* A plain quad across the whole width, or a black one across nearly all of it (the
          * dimming behind in-game menus, black at 57-60%, with or without art): cover the whole
-         * screen, as the game draws it. Nothing in a black quad can look stretched. */
+         * screen, as the game draws it. Nothing in a black quad can look stretched. And the
+         * pieces of the main menu's band of mountains, to stay on the 3D scene behind them. */
         F(control, CONTROL_PX) = nx * (float)w;
         F(control, CONTROL_PW) = nw * (float)w;
+        if (band) {
+            /* The 3D scene keeps its horizontal field of view, so on a wide screen it is its 4:3
+             * picture made bigger by w / (4:3 width) about the middle of its viewport, and the
+             * band has to grow by as much up and down too, or the scene's volcanoes float above
+             * its mountains. */
+            float grow = (float)w / interface_width;
+            float middle = *(float *)MENU_VIEW_HEIGHT * 0.5f;
+            F(control, CONTROL_PY) = (middle + (F(control, CONTROL_NY) - middle) * grow) * (float)h;
+            F(control, CONTROL_PH) = F(control, CONTROL_NH) * grow * (float)h;
+        }
     } else {
         F(control, CONTROL_PX) = offset + nx * interface_width;
         F(control, CONTROL_PW) = nw * interface_width;

@@ -29,9 +29,14 @@ select heroes 1-3.
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: In progress.** The shrink is fixed and checked in game (2026-12-04: the menu's 3D
-world is at the same size as with `Keep4x3=0`, fitted 1.00). The band of mountains: the left
-edge checked in game the same day after a first try; the stretched band is built, not yet seen.
+**Status: In progress.** The main menu is fixed and checked in game (2026-12-04, screenshot
+14: the menu's 3D world is at the same size as with `Keep4x3=0`, fitted 1.00, and its band of
+mountains reaches both edges with no straight cuts). The volcanoes still floated above the
+mountains (screenshots 15-17; the original game does the same on a wide screen). The band growing
+up and down too (screenshot 18: its peaks 80 px higher) did not make them look right, so they
+are taken out on a wide screen: checked in game the same day (the log: "the main menu's scene
+without its 6 floating volcanoes"; the sky is clear). Not yet checked: a skirmish and quitting
+back to the menu (see Checks).
 
 **Goal.** On a wide screen the main menu's scene shows the empty space at the sides of its set
 (`docs/screenshots/menu-after.jpg`). Make it fill the screen.
@@ -55,10 +60,13 @@ remake the game makes, with the code that made it):
   vertical lines at x = 236 and the right-hand match, with red sky beyond, while the soldiers in
   front went on past them (with `Keep4x3=0`: no lines). The terrain was not it: the log shows
   the game remaking the menu's terrain list from the menu's own camera (eye 50.05, 1.79,
-  10.42 m, the scene's camera waypoint; 60°). The mountains are a flat picture: the only widget
+  10.42 m, the scene's camera waypoint; 60°). The mountains are a flat picture: the only picture
   of `SCREEN_MENU_BG_EFFECTS` (24, `menu_bgeffects.lsr`, opened just before the main menu) is a
   full-width band (x 0, w 1, centered at y 0.4977, h 0.5042: 265-810 pixels down), and the
-  interface patch put it in the 4:3 area like any picture.
+  interface patch put it in the 4:3 area like any picture. It is drawn by two widgets, one half-width
+  quad each, placed 0 wide while the screen opens and sized at their widgets' first update:
+  x -0.001 w 0.499 and x 0.497 w 0.504. No quad of it is full width, which is why the first two
+  tries to stretch it (below) found nothing.
 - Ruled out on the way: the console on the game's list of screens on display (`0x5C5445`), a 45°
   cap for the menu, the 3D model viewport remap (`MODEL_RECT`), and remaking the menu's terrain
   list (the game already does).
@@ -74,16 +82,35 @@ remake the game makes, with the code that made it):
   of view, so its restore gives back the camera's.
 - The band of mountains spans the screen, stretched as the game draws it without the patch, so
   it stays lined up with the 3D scene (which fills the screen with the game's horizontal field of
-  view) and the scene's volcanoes stay on its mountains. The widgets screen 24 makes as it opens
-  are remembered; a full-width quad placed while one of them updates (its position comes through
-  `op_widget_tracked` just before; no screen opening at the time) is the band's and is mapped to
-  the whole screen; one whose memory another screen reuses is forgotten. (Remembering the quads
-  placed while the screen opens caught only two zero-width placeholders: the band's quad is
-  placed at the widget's first update.) A first try
-  made screen 24 a "both edges" screen like the cinematic bars' (57): the band moved to the
-  left edge but kept its width, because a picture's quad keeps the width it got when the screen
-  opened (only animated quads, like the bars, are resized on each update), so it ended at
-  x = 1440 and its mountains no longer met the volcanoes.
+  view) and the scene's volcanoes stay on its mountains. The quads screen 24 places while it
+  opens are remembered, whatever their width (a new opening starts the list again), and while the
+  current map is the menu's scene (`op_is_menu_scene`, view.c) each is mapped to the whole
+  screen; one placed while another screen opens has had its memory reused and is forgotten.
+  Tries that did not work: making screen 24 a "both edges" screen like the cinematic bars' (57)
+  moved the band to the left edge but kept its width (a picture's quads take their size from the
+  picture, not the widget), so it ended at x = 1440; stretching only full-width quads, placed as
+  the screen opens or as its widgets update, found none, because the band is two halves.
+- The band grows up and down as much as across. The scene keeps the game's horizontal field of
+  view, so on a wide screen it is its 4:3 picture made bigger by the screen's width over the 4:3
+  width (1.33 at 16:9) about the middle of its viewport, and cropped at the top and bottom. The
+  menu camera's viewport (`0x556BB8`) is as wide as the screen and 1.0402 screen heights tall
+  (`0x70CF10`; 1920 × 1123), so that middle is 0.5201 screen heights down. Stretched only sideways,
+  the band left the 3D volcanoes (dark cones with burning tips, above the middle) hanging in the
+  sky above its mountains, as in the original game on a wide screen; in the 4:3 picture (the 0.9.0
+  screenshot, `menu-after.jpg`) they sit inside its mountains. Each band quad's pixel y and height
+  are set from its normalized ones: y = (0.5201 + (ny − 0.5201) × grow) × height,
+  h = nh × grow × height, so placing it again does not grow it twice.
+- The volcanoes are taken out on a wide screen. `MenuScene.wor` places six "Mini Volcano"
+  objects (Objects record 39; the map's objects 86-91, read with War of the Ring Reforged's
+  `tools/world_scene.py`), several in mid-air: Mini Volcano 0, scaled 0.29, hangs 7.4 m up 22 m
+  in front of the camera; 3, 4 and 5 stand 6-9 m up near the far edge of the 128 m map. Even with
+  the band grown they stayed in the sky (screenshot 18). Once a map has loaded (the end of
+  `MAP_LOAD`, `loading.c`) and it is the menu's scene on a screen wider than 4:3, `view.c` walks
+  the objects in play (the list at `0xBD9150`: a node's `+0` is the next, `+8` the object), takes
+  those whose Objects record (`+0xF0`, set by `0x4D3432`) is 39 and not being removed (bit 20 of
+  the handle at `+0xA0`), and deletes each with the object manager's delete (`0x4D6FD1`,
+  `ecx` = `0xBD9148`), as the scripts' `ObjectDeleteObject` (`0x4C82D8`) does. The log says how
+  many.
 - No setting: they are fixes.
 
 **Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/interface.c`,
@@ -91,8 +118,9 @@ remake the game makes, with the code that made it):
 `CHANGELOG.md`; `docs/screenshots/menu-after.jpg` to retake.
 
 **Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene as with `Keep4x3=0`,
-the mountains reaching both edges, the volcanoes on them, the menu in the 4:3 area; the log has
-"interface: the main menu's band of mountains (quad 1) spans the screen". In a skirmish the battlefield still widens and the HUD's effects (the Fate
+the mountains reaching both edges, no volcanoes in the sky, the menu in the 4:3 area; the log
+says "the main menu's scene without its 6 floating volcanoes" and
+"interface: the main menu's band of mountains spans the screen (2 quads)". In a skirmish the battlefield still widens and the HUD's effects (the Fate
 orb) and the loading screen's flames look as before; quitting back to the menu too.
 
 ## Heroes easier to spot (The One Patch)

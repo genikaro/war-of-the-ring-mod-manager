@@ -24,6 +24,11 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
   was drawn smaller (the view set up for the interface's sprite effects stayed in place for it,
   and the wider battlefield view was used in the menu too), and its band of mountains stopped
   in two straight lines at the sides of the 4:3 area in the middle.
+- On a wide screen the main menu has no more volcanoes hanging in the sky. The menu's map
+  places six small volcanoes in mid-air, which on a 4:3 screen pass for volcanoes on the
+  mountains painted behind the scene; on a wider screen they float, in the original game too.
+  They are taken out of the menu's scene on a wide screen, and the painted mountains now grow
+  with the scene up and down as well as sideways.
 
 ## [0.9.0] - 2026-12-02
 

@@ -241,6 +241,8 @@ void __cdecl op_map_load_end(int loaded)
     op_log("loading: map %s in %d ms; %d files read whole (%d KB), %d left as they were (over 32 MB)",
            (loaded & 0xFF) ? "loaded" : "not loaded", ms_since(map_start), (int)(files_whole - map_files),
            (int)(kb_whole - map_kb), (int)(files_too_large - map_too_large));
+    if (loaded & 0xFF)
+        op_menu_scene_loaded();
 }
 
 __asm__(
