@@ -386,15 +386,22 @@ BYTE *op_live_screen(int screen)
     return screen >= 0 && screen < (int)(sizeof screen_instances / sizeof *screen_instances) ? live_screen(screen) : NULL;
 }
 
+/* SCREEN_ON_DISPLAY (cdecl, a screen instance -> al): the screen is in the list of screens on
+ * display (0x7501F4), as the game asks before it lets a screen take the pointer (0x46C81B). */
+#define SCREEN_ON_DISPLAY 0x5C5445
+
 static int screen_visible(int screen)
 {
     BYTE *instance = live_screen(screen);
-    return instance && instance[SCREEN_VISIBLE];
+    return instance && instance[SCREEN_VISIBLE] && ((char(__cdecl *)(BYTE *))SCREEN_ON_DISPLAY)(instance);
 }
 
 /* The 3D view should widen: on the battlefield, while the in-game console is shown. Not in
  * the main menu's scene or in cutscenes, which were framed for 4:3. (The loading screen's
- * visible flag stays set behind the main menu, so it cannot tell the two apart.) */
+ * visible flag stays set behind the main menu, so it cannot tell the two apart.) The console
+ * screen is made, with its visible flag set, before the main menu's scene loads, so the flag
+ * alone widened the menu's scene too and showed the empty space around its set; it counts only
+ * while the game has the console on display. */
 int op_view_widens(void)
 {
     return screen_visible(SCREEN_GAME_CONSOLE);

@@ -298,9 +298,13 @@ screen's own hit test
 for screens 12 and 60 the point moves back by the same shift first, so clicks reach the moved
 widgets.
 
-The battlefield view widens only while the console screen (5) is shown. The patch checks that
-screen's visible byte only while the remembered instance is still there: starting a new game
-frees the console, and 0.3.0 read the freed memory and could crash on the game's first frame.
+The battlefield view widens only while the console screen (5) is shown: its visible byte is set
+and it is in the game's list of screens on display (`0x7501F4`, asked with `0x5C5445`, as the
+game does before a screen takes the pointer). The visible byte alone is not enough: the game
+makes the console, flag set, before the main menu's scene loads, and in 0.3.0-0.9.0 that
+widened the menu's scene too. The patch checks the screen only while the remembered instance is still
+there: starting a new game frees the console, and 0.3.0 read the freed memory and could crash
+on the game's first frame.
 
 Left to the game's own math, which is right for a full screen: the 3D world and what is drawn
 in it (selection circles, the selection box). Health bars are drawn there too, in screen

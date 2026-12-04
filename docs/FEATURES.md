@@ -29,36 +29,37 @@ select heroes 1-3.
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: Planned.**
+**Status: In progress;** fixed on 2026-12-04, not yet seen in game.
 
 **Goal.** On a wide screen the main menu's 3D scene shows the empty space at the sides of its
 set (`docs/screenshots/menu-after.jpg`). Zoom in until the scene fills the screen.
 
-**What is known.** Since 0.3.0 the patch leaves the menu's field of view as the game has it
-(`op_camera_fov` in `src/view.c` widens only while the console is shown). The game's projection
-treats the field of view as horizontal. The Russian widescreen `Rings.exe` has 60°, the English
-one 45°, the engine's default. The screenshot may predate 0.3.0, when the menu was widened too.
-So the first step is to see the menu with 0.9.0 on both executables, on first start and after
-quitting a game back to it.
+**What was found.** A screenshot from the game with 0.9.0 (2026-12-04, 1920 × 1080, Russian
+executable) still shows the set ending exactly at the edges of the 4:3 area: the Hor+ view,
+which the menu was meant to be spared since 0.3.0. The log says why: "view: camera fov 1047 ->
+1312 mrad" comes before the first map, the menu's scene, has loaded. `op_view_widens` asked
+only whether the console screen (5) exists with its visible flag set, and the game makes it,
+flag set, before the menu's scene loads; it only puts it on display in a match. So no zoom is
+needed: the menu just has to get the game's own framing back, which fills the screen (the
+screenshots without the patch show no edges).
 
-**Design.** While the main menu is shown (its Screens index from `[Debug] LogScreens`), the
-camera's horizontal field of view is capped at the menu's framing: 45° to start, then tuned in
-game to the widest value that still hides the edges. `[Debug] MenuFov` (milliradians), read
-live, is for the tuning. On the English executable this changes nothing. Cutscenes are checked
-and left alone unless they show edges too. No setting: it is a fix.
+**Design.** The console counts as shown only while it is also in the game's list of screens on
+display (`0x7501F4`), which the game itself asks (`0x5C5445`) before it lets a screen take the
+pointer (`0x46C81B`). In a match the console is on that list, so the battlefield still widens.
+No setting: it is a fix.
 
-**Files.** `mods/the-one-patch/src/view.c`, `src/interface.c`, `one_patch.h`; the mod's
-`README.md` and `CHANGELOG.md`; `docs/screenshots/menu-after.jpg`.
+**Files.** `mods/the-one-patch/src/interface.c`; the mod's `README.md` and `CHANGELOG.md`;
+`docs/screenshots/menu-after.jpg` to retake.
 
-**Checks.** The main menu at 1920 × 1080 on both executables, on first start and after quitting
-a skirmish: no set edges, and the same scene as at 4:3, cropped at the top and bottom rather than
-widened.
+**Checks.** The main menu at 1920 × 1080, on first start and after quitting a skirmish: no set
+edges; the log has no "view: camera fov" line until a match starts. The battlefield still
+widens (75° across at 16:9), cutscenes keep their framing.
 
 ## Heroes easier to spot (The One Patch)
 
-**Status: In progress.** Built on 2026-12-04. The glow is checked in game the same day and
-works as meant. The bar's first version (always shown, 1.5 × the size, in a gold frame) was too
-much: it now follows the game's rules and size and only gets the frame; not yet seen in game.
+**Status: Done** (not released yet). Built and checked in game on 2026-12-04: the glow and the
+gold frame both work as meant. The bar's first version (always shown, 1.5 × the size, in a gold
+frame) was too much: it now follows the game's rules and size and only gets the frame.
 
 **Goal.** In a crowd a hero looks like any other unit. Two optional changes, each a switch in a
 new **Heroes** panel on the mod's page, both off by default: a glow in the owner's player color
