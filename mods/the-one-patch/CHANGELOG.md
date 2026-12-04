@@ -4,6 +4,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+## [0.10.0] - 2026-12-04
+
 ### Added
 
 - A Heroes panel on the mod's page with two switches, both off by default:

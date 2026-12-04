@@ -6,7 +6,8 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## Quick save, quick load and heroes on F-keys in Grid (The One Patch)
 
-**Status: In progress;** built on 2026-12-04, not released yet.
+**Status: In progress;** released in The One Patch 0.10.0 (2026-12-04). `F5` and `F8` are
+checked in game (see below); `F1`-`F3` and the mod manager's checks are still open.
 
 **Goal.** The idea was quick save and quick load buttons; keys do it better. The **Grid** preset
 puts quick save on `F5` and quick load on `F8`, where most games have them, and the first three
@@ -58,7 +59,8 @@ loaded it, twice in a row (the log says "done" for each, and the map loaded agai
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: In progress.** The main menu is fixed and checked in game (2026-12-04, screenshot
+**Status: In progress;** released in The One Patch 0.10.0 (2026-12-04). The main menu is fixed
+and checked in game (2026-12-04, screenshot
 14: the menu's 3D world is at the same size as with `Keep4x3=0`, fitted 1.00, and its band of
 mountains reaches both edges with no straight cuts). The volcanoes still floated above the
 mountains (screenshots 15-17; the original game does the same on a wide screen). The band growing
@@ -154,7 +156,7 @@ orb) and the loading screen's flames look as before; quitting back to the menu t
 
 ## Heroes easier to spot (The One Patch)
 
-**Status: Done** (not released yet). Built and checked in game on 2026-12-04: the glow and the
+**Status: Done** (The One Patch 0.10.0, 2026-12-04). Built and checked in game on 2026-12-04: the glow and the
 gold frame both work as meant. The bar's first version (always shown, 1.5 × the size, in a gold
 frame) was too much: it now follows the game's rules and size and only gets the frame.
 
