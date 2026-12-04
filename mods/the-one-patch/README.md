@@ -272,7 +272,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 
 | Where | What it does |
 | --- | --- |
-| `0x5DD183` calls in `0x5DCBC4`, `0x5DCC34`, `0x5DCCAE`, `0x5DCD12`, `0x5DCD50` | A quad's pixel rectangle (`+0x84`…`+0x94`) is redone from its normalized one (`+0x74`…`+0x80`) before its four screen-space vertices are built; a quad without art (`+0x9C` = 0) covering the whole width keeps the whole screen, and so does one tinted black (`+0xF4`) that stops at most 0.01 short of either edge, with or without art (the Load and Save menus' dimming stops 2 pixels short) |
+| `0x5DD183` calls in `0x5DCBC4`, `0x5DCC34`, `0x5DCCAE`, `0x5DCD12`, `0x5DCD50` | A quad's pixel rectangle (`+0x84`…`+0x94`) is redone from its normalized one (`+0x74`…`+0x80`) before its four screen-space vertices are built; a quad without art (`+0x9C` = 0) covering the whole width keeps the whole screen, and so does one tinted black (`+0xF4`) that stops at most 0.01 short of either edge, with or without art (the Load and Save menus' dimming stops 2 pixels short), and so do the full-width quads placed while `SCREEN_MENU_BG_EFFECTS` (24) opens: the main menu's band of mountains in front of its 3D scene, which must be stretched as the scene is (in the 4:3 area its mountains ended in straight lines and the scene's volcanoes came off them) |
 | `0x5D2880`, `0x5D0E97` | Lays out a text line: left edge = width × anchor (`+0x2C`), aligned; then places each glyph |
 | `0x5D183F` | A text box's clip rectangle |
 | `0x5D2189`, `0x5D200E`, `0x5D230F`, `0x5D2489`, `0x5D0AE9` | Text measuring for word wrap and the caret |
@@ -292,10 +292,8 @@ update re-reads its position from the layout's animation track (`0x5DBE63`, call
 widget update `0x5CE9FF`; the size from `0x5DBF25` right after). Widgets created while
 `SCREEN_GAME_CONSOLE_HERO_PORTRAITS` (12) or `SCREEN_GAME_CONSOLE_MESSAGES` (60) opens are
 remembered with their side, and their tracked x is moved by half the spare width, so their
-quads and texts follow. For `SCREEN_CINEMATIC_BARS` (57) and `SCREEN_MENU_BG_EFFECTS` (24),
-widgets starting at the left edge move left and grow by the spare width, so the cinematic bars
-and the main menu's band of mountains in front of its 3D scene span the screen; the others stay
-put. (Squeezed into the 4:3 area, the band ended in two straight lines over the scene.) A
+quads and texts follow. For `SCREEN_CINEMATIC_BARS` (57), widgets starting at the left edge
+move left and grow by the spare width, so the bars span the screen; the others stay put. A
 screen's own hit test
 (`0x5CA0FB`) checks the pointer against rectangles made when it opened (a list at `+0x2C0`);
 for screens 12 and 60 the point moves back by the same shift first, so clicks reach the moved

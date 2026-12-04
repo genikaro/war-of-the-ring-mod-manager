@@ -74,9 +74,6 @@ static int screen_side(int screen)
     case 0x0C: return 1;          /* SCREEN_GAME_CONSOLE_HERO_PORTRAITS: right edge */
     case 0x3C: return -1;         /* SCREEN_GAME_CONSOLE_MESSAGES: left edge */
     case 0x39: return SIDE_FIT;   /* SCREEN_CINEMATIC_BARS: the bars span the screen */
-    case 0x18: return SIDE_FIT;   /* SCREEN_MENU_BG_EFFECTS: the main menu's band of mountains
-                                     (menu_bgeffects.lsr, x 0 w 1) in front of its 3D scene;
-                                     squeezed into the 4:3 area, it ended in straight lines */
     }
     return 0;
 }
@@ -333,6 +330,39 @@ static void trace_moving_quad(BYTE *control)
     op_log("%s", line);
 }
 
+/* The main menu's band of mountains: the full-width picture of SCREEN_MENU_BG_EFFECTS
+ * (menu_bgeffects.lsr: x 0, w 1, centered at y 0.4977, h 0.5042) in front of its 3D scene. The
+ * scene fills the screen with the game's horizontal field of view, so the band has to be
+ * stretched across the screen as the game draws it, or the scene's volcanoes come off their
+ * mountains and the mountains end in straight lines at the 4:3 area's edges. Its quads are
+ * remembered as the screen opens; a picture's quad keeps the width it got then. */
+#define SCREEN_MENU_BG_EFFECTS 0x18
+static BYTE *backdrop_controls[16];
+static int backdrop_count;
+
+static int backdrop_index(BYTE *control)
+{
+    for (int i = 0; i < backdrop_count; i++)
+        if (backdrop_controls[i] == control)
+            return i;
+    return -1;
+}
+
+static void note_backdrop(BYTE *control)
+{
+    int i = backdrop_index(control);
+    if (op_loading_screen == SCREEN_MENU_BG_EFFECTS) {
+        if (i < 0 && backdrop_count < (int)(sizeof backdrop_controls / sizeof *backdrop_controls)) {
+            backdrop_controls[backdrop_count++] = control;
+            op_log("interface: main menu backdrop quad %d (x %d, w %d thousandths) spans the screen",
+                   backdrop_count, (int)(F(control, CONTROL_NX) * 1000), (int)(F(control, CONTROL_NW) * 1000));
+        }
+    } else if (op_loading_screen >= 0 && i >= 0) {
+        /* Its memory now belongs to a quad of another screen. */
+        backdrop_controls[i] = backdrop_controls[--backdrop_count];
+    }
+}
+
 void __cdecl op_place_control(BYTE *control)
 {
     int w = 0, h = 0;
@@ -341,6 +371,7 @@ void __cdecl op_place_control(BYTE *control)
         trace_moving_quad(control);
     if (!op_config.interface_4x3 || h <= 0 || w * 3 <= h * 4)
         return;
+    note_backdrop(control);
     float interface_width = (float)h * 4.0f / 3.0f;
     float offset = ((float)w - interface_width) * 0.5f;
     float nx = F(control, CONTROL_NX), nw = F(control, CONTROL_NW);
@@ -349,7 +380,7 @@ void __cdecl op_place_control(BYTE *control)
     int no_art = *(DWORD *)(control + CONTROL_ART_STATE) == 0;
     DWORD color = *(DWORD *)(control + CONTROL_COLOR);
     int black = (color & 0xF0F0F0) == 0;   /* red, green and blue each at most 0x0F */
-    if ((full_width && no_art) || (nearly_full_width && black)) {
+    if ((full_width && no_art) || (nearly_full_width && black) || (full_width && backdrop_index(control) >= 0)) {
         /* A plain quad across the whole width, or a black one across nearly all of it (the
          * dimming behind in-game menus, black at 57-60%, with or without art): cover the whole
          * screen, as the game draws it. Nothing in a black quad can look stretched. */

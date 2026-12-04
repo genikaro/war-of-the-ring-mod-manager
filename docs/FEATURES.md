@@ -30,8 +30,8 @@ select heroes 1-3.
 ## Main menu scene fills a wide screen (The One Patch)
 
 **Status: In progress.** The shrink is fixed and checked in game (2026-12-04: the menu's 3D
-world is at the same size as with `Keep4x3=0`, fitted 1.00). The band of mountains is fixed the
-same day, not yet seen in game.
+world is at the same size as with `Keep4x3=0`, fitted 1.00). The band of mountains: the left
+edge checked in game the same day after a first try; the stretched band is built, not yet seen.
 
 **Goal.** On a wide screen the main menu's scene shows the empty space at the sides of its set
 (`docs/screenshots/menu-after.jpg`). Make it fill the screen.
@@ -72,8 +72,15 @@ remake the game makes, with the code that made it):
 - The effects' stubs copy the caller's projection parameters into the patch's own and pass that
   copy to the projection setter, in the caller's argument slot; the game's struct keeps its field
   of view, so its restore gives back the camera's.
-- Screen 24 is a "both edges" screen, as the cinematic bars' (57) is: a widget that starts at the
-  left edge spans the screen, stretched as the game draws it without the patch.
+- The band of mountains spans the screen, stretched as the game draws it without the patch, so
+  it stays lined up with the 3D scene (which fills the screen with the game's horizontal field of
+  view) and the scene's volcanoes stay on its mountains. The quads placed while screen 24 opens
+  are remembered (`op_place_control`, with `op_loading_screen` = 24), and a full-width one is
+  mapped to the whole screen; one whose memory another screen reuses is forgotten. A first try
+  made screen 24 a "both edges" screen like the cinematic bars' (57): the band moved to the
+  left edge but kept its width, because a picture's quad keeps the width it got when the screen
+  opened (only animated quads, like the bars, are resized on each update), so it ended at
+  x = 1440 and its mountains no longer met the volcanoes.
 - No setting: they are fixes.
 
 **Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/interface.c`,
@@ -81,8 +88,8 @@ remake the game makes, with the code that made it):
 `CHANGELOG.md`; `docs/screenshots/menu-after.jpg` to retake.
 
 **Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene as with `Keep4x3=0`,
-the mountains reaching both edges, the menu in the 4:3 area; the log has "interface: screen 24
-kept at both edges". In a skirmish the battlefield still widens and the HUD's effects (the Fate
+the mountains reaching both edges, the volcanoes on them, the menu in the 4:3 area; the log has
+"interface: main menu backdrop quad 1 ... spans the screen". In a skirmish the battlefield still widens and the HUD's effects (the Fate
 orb) and the loading screen's flames look as before; quitting back to the menu too.
 
 ## Heroes easier to spot (The One Patch)
