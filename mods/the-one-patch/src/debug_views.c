@@ -18,6 +18,11 @@ static const DWORD projection_sites[] = {
     0x407B60, 0x407D2B, 0x4C57FF, 0x53B427, 0x53B5A6, 0x557299, 0x565E89, 0x566062, 0x5663CF,
     0x5A6807, 0x5A8DC3, 0x5A93C1,
 };
+/* The terrain's list of visible patches is remade by TERRAIN_REFRESH (edi = the map) from the
+ * culling frustum set at that moment: the camera state at VIEW_STATE says which. */
+#define TERRAIN_REFRESH 0x6353B4
+static const DWORD terrain_sites[] = { 0x406041, 0x406A79, 0x4C5473, 0x4C54DC, 0x4C5548, 0x556802 };
+#define VIEW_STATE 0x74FC00         /* eye, target, up (4 floats each), then fov, aspect, near, far */
 #define MAX_SEEN 96
 
 static struct { DWORD site; int a, b, c, d; } seen[MAX_SEEN];
@@ -58,8 +63,20 @@ void __cdecl op_log_projection(const float *params, DWORD return_address)
                far_m, site);
 }
 
-DWORD op_viewport_set = VIEWPORT_SET, op_projection_set = PROJECTION_SET;
-extern void op_viewport_log_stub(void), op_projection_log_stub(void);
+void __cdecl op_log_terrain_refresh(DWORD return_address)
+{
+    static int logged;
+    if (logged >= 40)
+        return;
+    logged++;
+    const volatile float *v = (const volatile float *)VIEW_STATE;
+    op_log("views: terrain list remade from %06x: eye %d %d %d, target %d %d %d (cm), fov %d mrad, aspect %d/1000",
+           return_address - 5, (int)(v[0] * 100), (int)(v[1] * 100), (int)(v[2] * 100), (int)(v[4] * 100),
+           (int)(v[5] * 100), (int)(v[6] * 100), (int)(v[12] * 1000), (int)(v[13] * 1000));
+}
+
+DWORD op_viewport_set = VIEWPORT_SET, op_projection_set = PROJECTION_SET, op_terrain_refresh = TERRAIN_REFRESH;
+extern void op_viewport_log_stub(void), op_projection_log_stub(void), op_terrain_log_stub(void);
 
 __asm__(
     ".intel_syntax noprefix\n"
@@ -84,6 +101,15 @@ __asm__(
     "    add esp, 8\n"
     "    popad\n"
     "    jmp dword ptr [_op_projection_set]\n"
+    /* edi = the map; [esp] = the return address. */
+    ".globl _op_terrain_log_stub\n"
+    "_op_terrain_log_stub:\n"
+    "    pushad\n"
+    "    push dword ptr [esp+32]\n"
+    "    call _op_log_terrain_refresh\n"
+    "    add esp, 4\n"
+    "    popad\n"
+    "    jmp dword ptr [_op_terrain_refresh]\n"
     ".att_syntax prefix\n");
 
 void op_debug_views_install(void)
@@ -97,5 +123,7 @@ void op_debug_views_install(void)
         patched += op_patch_call(viewport_sites[i], VIEWPORT_SET, op_viewport_log_stub, "viewport log");
     for (unsigned i = 0; i < sizeof projection_sites / sizeof *projection_sites; i++, total++)
         patched += op_patch_call(projection_sites[i], PROJECTION_SET, op_projection_log_stub, "projection log");
-    op_log("views: %d of %d viewport and projection calls logged (LogViews=1)", patched, total);
+    for (unsigned i = 0; i < sizeof terrain_sites / sizeof *terrain_sites; i++, total++)
+        patched += op_patch_call(terrain_sites[i], TERRAIN_REFRESH, op_terrain_log_stub, "terrain refresh log");
+    op_log("views: %d of %d viewport, projection and terrain calls logged (LogViews=1)", patched, total);
 }
