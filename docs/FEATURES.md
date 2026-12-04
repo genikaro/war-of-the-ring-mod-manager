@@ -29,7 +29,7 @@ select heroes 1-3.
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: In progress;** the cause is not found yet.
+**Status: In progress;** the cause is found and fixed (2026-12-04), not yet seen in game.
 
 **Goal.** On a wide screen the main menu's 3D scene shows the empty space at the sides of its
 set (`docs/screenshots/menu-after.jpg`). Make the scene fill the screen.
@@ -37,26 +37,32 @@ set (`docs/screenshots/menu-after.jpg`). Make the scene fill the screen.
 **What was found** (2026-12-04, 1920 × 1080, Russian executable, screenshots from the game's
 own key):
 
-- The scene is cut off by two straight vertical lines exactly at x = 240 and x = 1680, the edges
-  of the 4:3 area, through the mountains; the sky and a dark ground plane go on beyond them. A
-  field of view cannot do that, a viewport or a 4:3 clip can. The menu looked the same with 0.1.0
-  (2026-11-26), so it comes from something the patch has done from the start, most likely the
-  4:3 interface (`Keep4x3`).
-- Two fixes were tried and taken back, as neither changed the picture. Keeping Hor+ out of the
-  menu (the console also had to be on the game's list of screens on display, `0x5C5445`). And
-  capping the main camera's field of view at 45° while the map is `MenuScene.wor` (the current
-  map's path is the UTF-16 text at `0xB6A9C4`, set by `0x48DE01`): the log showed it applied
-  ("main menu scene, camera fov 1047 -> 785 mrad") and the menu stayed the same. The camera's
-  projection (`0x5A9274`) is a D3DX vertical-FOV matrix with both scales multiplied by the
-  aspect, so its field of view is horizontal.
-- The menu's own layout (`Menu_Main.lsr`) has no 3D view widget, so the 3D model viewport remap
-  (`MODEL_RECT`) is unlikely; the menus' effects projection (`src/effects.c`, narrowed to the
-  4:3 area) is set through the same setter (`0x5A9550`) that keeps the current camera and builds
-  the culling frustum, and is a candidate.
+- With `Keep4x3=1` the scene is cut off by straight vertical lines exactly at x = 240 and
+  x = 1680, the edges of the 4:3 area, and everything in it is three quarters as big as without
+  the patch, about the screen's middle; the sky and a dark ground plane go on beyond the cut.
+  With `Keep4x3=0` the scene fills the screen at its full size. It looked the same with 0.1.0.
+- The main menu's world is drawn as a screen's 3D view: at `0x5C9B0F` the screen gets the view's
+  pixel rectangle from `MODEL_RECT` (`0x5EF291`), sets it as the viewport (`0x5A9671`) and draws
+  its scene into it, with the projection following the viewport's shape. The patch remaps that
+  rectangle into the 4:3 area for the cutscene speakers' heads (0.3.0); for the menu's
+  full-screen view that squeezed the viewport to 1440 pixels, and with the horizontal field of
+  view kept, the picture shrank by 0.75 both ways.
+- Two fixes aimed at the camera were tried first and taken back, as neither changed the picture:
+  keeping Hor+ out of the menu, and capping the main camera's field of view at 45° while the
+  map is `MenuScene.wor` (the current map's path, UTF-16 at `0xB6A9C4`, set by `0x48DE01`).
 
-**Next.** One run to the main menu with `[Interface] Keep4x3=0` and `[Debug] LogScreens=1`, and a
-screenshot: if the scene then fills the screen, the 4:3 interface is the cause, and the log names
-the screens and 3D viewports the menu uses.
+**Design.** `op_model_rect` leaves a 3D view alone when it spans the screen's width (left edge
+at most 2 pixels in, right edge at most 2 pixels short): it is a scene behind a screen, not a
+part of its layout. The speakers' heads, inside their frames, are remapped as before. The log
+says the first time a full-screen view is kept. No setting: it is a fix.
+
+**Files.** `mods/the-one-patch/src/interface.c`; the mod's `README.md` and `CHANGELOG.md`;
+`docs/screenshots/menu-after.jpg` to retake.
+
+**Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene as big as with `Keep4x3=0`
+and filling the screen, the menu in the 4:3 area, the log has "interface: a 3D view as wide as
+the screen ... kept full screen". A mission cutscene: the speakers' heads still inside their
+frames.
 
 ## Heroes easier to spot (The One Patch)
 

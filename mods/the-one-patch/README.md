@@ -282,7 +282,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 | `0x4B7C86`, `0x4B70D7` calls in `0x498A83`, `0x498DBD`, `0x49AA49`, `0x499A76`; the vertices in `0x499D8D` | Minimap markers, alerts and the camera frame, remapped from stretched pixels into the interface area |
 | `0x5ABB52` call at `0x4BC143` in `0x4BBBD1` | The clock sweep over each ability on cooldown: 10 vertices per button from its normalized rectangle × the screen size (`0x41246E`); their x is remapped into the interface area before the vertex buffer is unlocked |
 | `0x47220C` | The messages panel's pixel size, for scrolling by whole pixels |
-| `0x5EF291` call in `0x5C99DD` | A 3D model's viewport in a screen: screen width × normalized x, remapped into the interface area when drawn on the screen |
+| `0x5EF291` call in `0x5C99DD` | A 3D model's viewport in a screen: screen width × normalized x, remapped into the interface area when drawn on the screen; a view as wide as the screen, such as the main menu's world, keeps the whole screen (squeezed, it was drawn three quarters as big and cut off at the 4:3 area's edges) |
 | `0x555CE1` | A cutscene speaker's 3D head: viewport = screen size × its frame's normalized rectangle |
 
 **Screens at the edges.** Screens open through `0x5C8D2F` (Screens table index on the stack);

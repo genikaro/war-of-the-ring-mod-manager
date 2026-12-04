@@ -18,6 +18,12 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
   selects the first three heroes with `F1`-`F3`; the 4th and 5th heroes have no key. Keys saved
   with the earlier Grid now show as **Custom** until Grid is picked again (`hotkeys.json`).
 
+### Fixed
+
+- On a wide screen the main menu's 3D scene fills the screen, as without the patch. It was
+  drawn smaller, only in the 4:3 area in the middle, with the empty space around its set
+  showing at the sides.
+
 ## [0.9.0] - 2026-12-02
 
 ### Added
