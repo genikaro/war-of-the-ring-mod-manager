@@ -64,6 +64,7 @@ void op_crashes_install(void);
 void op_loading_install(void);
 void op_health_bars_install(void);
 void op_heroes_install(void);
+void op_debug_views_install(void);
 /* A unit's type record (unit +0xD0) is a hero's: its Units id has IsHero set. */
 int op_is_hero(const BYTE *type);
 /* A player's color (D3DCOLOR), 0 when there is no such player. */
