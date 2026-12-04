@@ -508,6 +508,10 @@ again with the window in front.
     Tower; on the Citadel and the Fortress the upgrade is in slot 9 (`X`), but `X` is Everyone
     out, which may not share with Upgrade. The held `A` and `S`, Demolish and Kill keep their
     keys.
+  - **Function keys** (2026-12-04). With the abilities and the training keys on letters,
+    `F1`-`F4` are free: heroes 1-3 are selected with `F1`-`F3`, and quick save and quick load
+    move to `F5` and `F8`, as in most games. Heroes 4 and 5 get no key, since hero 4's `F8` is
+    quick load's now.
   - **Shared keys.** The game registers keys per input context (`0x46886C`). Context 1 gets the
     common keys, then the unit orders and hero abilities (`0x46A6B1`), then the build keys of
     the local player's side only (`0x469768` when the player record's `+0xAC` is 1, Light;

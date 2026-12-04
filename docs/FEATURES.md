@@ -4,6 +4,127 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Quick save, quick load and heroes on F-keys in Grid (The One Patch)
+
+**Status: In progress;** built on 2026-12-04, not released yet.
+
+**Goal.** The idea was quick save and quick load buttons; keys do it better. The **Grid** preset
+puts quick save on `F5` and quick load on `F8`, where most games have them, and the first three
+heroes on `F1`-`F3`. **Original** keeps the game's keys.
+
+**Design.** Grid already moves every key that defaults to `F1`-`F4` (the hero abilities and the
+training keys of 11 buildings) onto letters, so `F1`-`F4` are free there. Grid adds
+`QUICK_SAVE` `F5`, `QUICK_LOAD` `F8`, `SELECT_HERO_ONE`-`THREE` `F1`-`F3`, and no key for
+`SELECT_HERO_FOUR` and `FIVE`: hero 4's default `F8` is now quick load's. Interface keys may share
+a key with no other key, so these seven clash with nothing in Grid. A preset's `""` is already
+"no key" (`dik_parse`), so the mod manager needs no change. Keys saved with the earlier Grid now
+match no preset and show as **Custom**; picking Grid again adds the new keys.
+
+**Files.** `mods/the-one-patch/hotkeys.json`; the mod's `HOTKEYS.md`, `README.md` and
+`CHANGELOG.md`.
+
+**Checks.** In the mod manager: picking Grid sets the seven keys and marks no key in amber beyond
+Grid's shared ones; export and import keep them. In game: `F5` saves, `F8` loads, `F1`-`F3`
+select heroes 1-3.
+
+## Main menu scene fills a wide screen (The One Patch)
+
+**Status: Planned.**
+
+**Goal.** On a wide screen the main menu's 3D scene shows the empty space at the sides of its
+set (`docs/screenshots/menu-after.jpg`). Zoom in until the scene fills the screen.
+
+**What is known.** Since 0.3.0 the patch leaves the menu's field of view as the game has it
+(`op_camera_fov` in `src/view.c` widens only while the console is shown). The game's projection
+treats the field of view as horizontal. The Russian widescreen `Rings.exe` has 60°, the English
+one 45°, the engine's default. The screenshot may predate 0.3.0, when the menu was widened too.
+So the first step is to see the menu with 0.9.0 on both executables, on first start and after
+quitting a game back to it.
+
+**Design.** While the main menu is shown (its Screens index from `[Debug] LogScreens`), the
+camera's horizontal field of view is capped at the menu's framing: 45° to start, then tuned in
+game to the widest value that still hides the edges. `[Debug] MenuFov` (milliradians), read
+live, is for the tuning. On the English executable this changes nothing. Cutscenes are checked
+and left alone unless they show edges too. No setting: it is a fix.
+
+**Files.** `mods/the-one-patch/src/view.c`, `src/interface.c`, `one_patch.h`; the mod's
+`README.md` and `CHANGELOG.md`; `docs/screenshots/menu-after.jpg`.
+
+**Checks.** The main menu at 1920 × 1080 on both executables, on first start and after quitting
+a skirmish: no set edges, and the same scene as at 4:3, cropped at the top and bottom rather than
+widened.
+
+## Heroes easier to spot (The One Patch)
+
+**Status: Planned.**
+
+**Goal.** In a crowd a hero looks like any other unit. Two optional changes, each a switch in a
+new **Heroes** panel on the mod's page, both off by default: a hero's health bar that stands
+out, and a glow in the owner's player color at the hero's feet, like Warcraft III's hero glow.
+
+**Research first.**
+
+- **Which units are heroes.** `SELECT_HERO_ONE`'s callback (key 94, registered in
+  `0x468EBF`-`0x46C3FA`) reads the player's heroes in the order they were summoned: the list
+  itself, or a hero flag on the unit's type (`+0xD0`).
+- **A glow the engine can draw**, in a color the patch picks. Candidates, in order: the
+  selection circle's decal (where a selected unit's circle is drawn, its texture, color and
+  blend mode, and whether it can be drawn for an unselected unit); spell and sprite effects on
+  units (the glow of Heroic Legacy or Blessed Wind, the effect pool at `0xBF7900`); the model's
+  own tint or highlight. If none gives a tinted glow without side effects, the work stops here
+  and the findings are reported before anything is built.
+
+**Design.**
+
+- `[Heroes] Bar=1`: every hero the player sees has its bar at all times, whatever **When to
+  show** says, 1.5 × a unit's width and height, with a gold frame (a slightly larger gold quad
+  behind the black background, drawn with the game's quad function `0x4B887A`). Where and color
+  follow the Health bars settings.
+- `[Heroes] Glow=1`: a soft glow in the owner's color (player `+0xA4`, as the health bars use)
+  at the feet of every hero the player sees, own and enemy. Selection is not touched.
+
+**Files.** `mods/the-one-patch/src/health_bars.c`, `src/heroes.c` (new), `main.c`,
+`one_patch.h`, `TheOnePatch.ini`, `mod.json` (the panel, two switches, a feature); the mod's
+`README.md` and `CHANGELOG.md`.
+
+**Checks.** With both off, nothing changes. With them on: Aragorn in a crowd of swordsmen, a
+Dark hero among orcs, an enemy hero in another color. Bar and glow show, each switch turns its
+part off, selection works as before, the glow follows the hero and goes when it dies, and the
+frame rate holds in a big battle.
+
+## A smaller HUD (The One Patch)
+
+**Status: Planned.**
+
+**Goal.** At 1920 × 1080 the console takes the bottom quarter of the screen. Find out whether it
+can be drawn smaller, and if so, offer a scale.
+
+**Research first, ending in a go or no-go written here.** The patch already handles every way
+the console reaches the screen (`src/interface.c`): widget creation, the tracked position and
+size, quads, text, screen hit tests, the mouse handlers, the minimap overlays, the cooldown
+sweeps and 3D model viewports. Moving the hero portraits and the messages to the screen's edges
+works per screen (`screen_side`); scaling the console's widgets about the bottom center
+(rect' = anchor + (rect − anchor) × s) would work the same way. To find out:
+
+- which Screens indices make up the console (5 and the screens it opens), from `LogScreens`;
+- whether a text's size is a fraction of the screen kept per widget, so it can scale with its
+  box;
+- what decides that the pointer is over the HUD (`0x46C6ED`, `0x46C73F`, `0x46C90A`): the
+  widgets, or a fixed region;
+- the minimap's overlays and clicks (they remap x today and would need y and a scale), the
+  selected unit's 3D portrait, the cooldown sweep and the key letters' size.
+
+**Design, if it can be done.** `[Interface] HudScale`, a percentage (100, the default, 90, 80,
+75), as a list under Display on the mod's page, used while `Keep4x3` is on. The hero portraits
+and the messages keep their places at the edges.
+
+**Files.** `mods/the-one-patch/src/interface.c`, `src/key_letters.c`, `one_patch.h`, `main.c`,
+`TheOnePatch.ini`, `mod.json`; the mod's `README.md` and `CHANGELOG.md`.
+
+**Checks.** At each scale, on both sides: every console button is clicked where it is drawn,
+text fits, the minimap's dots, clicks and camera frame line up, a click just above the console
+reaches the battlefield, and tooltips, cooldown sweeps and key letters fit their buttons.
+
 ## Key presets Original and Grid; import and export (mod manager, The One Patch)
 
 **Status: In progress;** released in the mod manager 0.4.0 and The One Patch 0.9.0

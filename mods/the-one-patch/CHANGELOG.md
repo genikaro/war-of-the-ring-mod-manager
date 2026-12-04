@@ -4,6 +4,12 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+### Changed
+
+- The key editor's **Grid** preset also puts quick save on `F5` and quick load on `F8`, and
+  selects the first three heroes with `F1`-`F3`; the 4th and 5th heroes have no key. Keys saved
+  with the earlier Grid now show as **Custom** until Grid is picked again (`hotkeys.json`).
+
 ## [0.9.0] - 2026-12-02
 
 ### Added

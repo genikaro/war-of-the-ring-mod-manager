@@ -92,7 +92,8 @@ including five clashes in the game's own defaults. Two presets are one click eac
 **Original** puts every key back to the game's, and **Grid** gives each button the key of its
 place on the panel: `Q W E R` / `A S D F` / `Z X C V` on the action panel (training, research,
 hero abilities, Hold ground `X`, Guard `C`, Patrol `V`) and `Q W E R T Y U` / `A S D F G H J`
-on the workers' build page. A preset takes effect as soon as it is picked; keys that match no
+on the workers' build page; it also puts quick save and quick load on `F5` and `F8` and selects
+the first three heroes with `F1`-`F3`. A preset takes effect as soon as it is picked; keys that match no
 preset show as **Custom**, which also brings your own keys back after trying a preset.
 **Export…** writes the keys to a file to share or keep, and
 **Import…** reads one back. A cheat sheet page lists every key to print. The keys are saved in
