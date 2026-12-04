@@ -292,8 +292,10 @@ update re-reads its position from the layout's animation track (`0x5DBE63`, call
 widget update `0x5CE9FF`; the size from `0x5DBF25` right after). Widgets created while
 `SCREEN_GAME_CONSOLE_HERO_PORTRAITS` (12) or `SCREEN_GAME_CONSOLE_MESSAGES` (60) opens are
 remembered with their side, and their tracked x is moved by half the spare width, so their
-quads and texts follow. For `SCREEN_CINEMATIC_BARS` (57), widgets starting at the left edge
-move left and grow by the spare width, so the bars span the screen; the others stay put. A
+quads and texts follow. For `SCREEN_CINEMATIC_BARS` (57) and `SCREEN_MENU_BG_EFFECTS` (24),
+widgets starting at the left edge move left and grow by the spare width, so the cinematic bars
+and the main menu's band of mountains in front of its 3D scene span the screen; the others stay
+put. (Squeezed into the 4:3 area, the band ended in two straight lines over the scene.) A
 screen's own hit test
 (`0x5CA0FB`) checks the pointer against rectangles made when it opened (a list at `+0x2C0`);
 for screens 12 and 60 the point moves back by the same shift first, so clicks reach the moved

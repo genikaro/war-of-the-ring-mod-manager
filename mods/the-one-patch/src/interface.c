@@ -74,6 +74,9 @@ static int screen_side(int screen)
     case 0x0C: return 1;          /* SCREEN_GAME_CONSOLE_HERO_PORTRAITS: right edge */
     case 0x3C: return -1;         /* SCREEN_GAME_CONSOLE_MESSAGES: left edge */
     case 0x39: return SIDE_FIT;   /* SCREEN_CINEMATIC_BARS: the bars span the screen */
+    case 0x18: return SIDE_FIT;   /* SCREEN_MENU_BG_EFFECTS: the main menu's band of mountains
+                                     (menu_bgeffects.lsr, x 0 w 1) in front of its 3D scene;
+                                     squeezed into the 4:3 area, it ended in straight lines */
     }
     return 0;
 }

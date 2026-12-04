@@ -50,8 +50,6 @@ void op_screen_size(int *width, int *height);
 int op_view_widens(void);
 /* A field of view as the game set it, if it is the one Hor+ last widened it to. */
 float op_unwidened_fov(float fov);
-/* The current map is the main menu's scene (its path ends in MenuScene.wor). */
-int op_is_menu_scene(void);
 
 void op_resolution_install(void);
 void op_view_install(void);

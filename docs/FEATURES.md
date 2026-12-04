@@ -29,43 +29,39 @@ select heroes 1-3.
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: In progress.** The shrink is fixed and checked in game (2026-12-04: the menu's
-scene is at the same size as with `Keep4x3=0`, fitted 1.00). Left: the mountains still end at a
-straight line (below); the terrain fix for that is built, not yet seen in game.
+**Status: In progress.** The shrink is fixed and checked in game (2026-12-04: the menu's 3D
+world is at the same size as with `Keep4x3=0`, fitted 1.00). The band of mountains is fixed the
+same day, not yet seen in game.
 
-**Goal.** On a wide screen the main menu's 3D scene shows the empty space at the sides of its
-set (`docs/screenshots/menu-after.jpg`). Make the scene fill the screen.
+**Goal.** On a wide screen the main menu's scene shows the empty space at the sides of its set
+(`docs/screenshots/menu-after.jpg`). Make it fill the screen.
 
 **What was found** (2026-12-04, 1920 × 1080, Russian executable, screenshots from the game's
-own key and `[Debug] LogViews`, new, which logs every viewport and projection the game sets):
+own key, and `[Debug] LogViews`, new, which logs every viewport, projection and terrain list
+remake the game makes, with the code that made it):
 
-- With the patch the scene is three quarters as big as without it, about the screen's middle
-  (fitted between screenshots: 1.32-1.33 both ways), and cut off by straight vertical lines
-  exactly at x = 240 and x = 1680; the sky goes on past them. That is a 75° picture of a scene
-  the game sized up with its own 60°: tan 30° / tan 37.5° = 0.753, and the 60° view ends 75% of
-  the way out, at the 4:3 area's edges.
-- Two patch bugs gave the menu 75°. **Hor+** widened the main camera (`0x557299`: 1312 instead of
-  1047 mrad), because the game makes the console screen, visible flag set, at startup before the
-  menu's scene loads. And **the effects' projection leaked**: both renders copy the current
-  projection into a struct of their own, set its aspect to 1.25 for the interface's sprite
-  effects (`0x407B3A` HUD, `0x407D0B` menus), and once the effects are drawn set that same
-  struct again with the old aspect put back, as the projection for the rest of the frame
-  (`0x407B60`, `0x407D2B`). `src/effects.c` narrowed the field of view in that struct itself, so
-  the "restore" set 1312 (the HUD's, 60° narrowed to the 4:3 area) or 1009 mrad (the menus',
-  45° narrowed). With Hor+ fixed the log still had 1312 from `0x407B60` in the menu, and the
-  menu looked the same.
-- With both fixed, the mountains still ended at a straight vertical line at x = 236, while the
-  soldiers in front went on past it (with `Keep4x3=0`: no line). The terrain keeps a list of
-  its visible patches and remakes it only when the camera moves (see "Terrain drawn at the start
-  of a game"); the patch's terrain fix answers "moved" when the view changes, but only once the
-  camera is placed on the map, which the menu's camera never is. So the menu's list stays as it
-  was made while the scene loaded, from the loading screen's leftover frustum. The terrain fix
-  now also works while the map is the menu's scene. Not yet known: whether the menu's frame is
-  one of the two that ask the camera (`0x405FCB`, `0x4069FE`; the frame is picked by the game's
-  state at `0xB4DAF0` in `0x4083xx`) or the third, `0x407780`, which never remakes the list.
+- With the patch the 3D world was three quarters as big as without it (fitted between
+  screenshots: 1.32-1.33 both ways): a 75° picture instead of the game's 60° (tan 30° /
+  tan 37.5° = 0.753). Two patch bugs did it. **Hor+** widened the main camera (`0x557299`: 1312
+  instead of 1047 mrad), because the game makes the console screen, visible flag set, at
+  startup before the menu's scene loads. And **the effects' projection leaked**: both renders
+  copy the current projection into a struct of their own, set its aspect to 1.25 for the
+  interface's sprite effects (`0x407B3A` HUD, `0x407D0B` menus), and once the effects are drawn
+  set that same struct again with the old aspect put back, as the projection for the rest of
+  the frame (`0x407B60`, `0x407D2B`). `src/effects.c` narrowed the field of view in that struct
+  itself, so the "restore" set 1312 (the HUD's 60° narrowed to the 4:3 area) or 1009 mrad (the
+  menus' 45° narrowed).
+- With both fixed, the world was at full size, but the dark mountains still ended in straight
+  vertical lines at x = 236 and the right-hand match, with red sky beyond, while the soldiers in
+  front went on past them (with `Keep4x3=0`: no lines). The terrain was not it: the log shows
+  the game remaking the menu's terrain list from the menu's own camera (eye 50.05, 1.79,
+  10.42 m, the scene's camera waypoint; 60°). The mountains are a flat picture: the only widget
+  of `SCREEN_MENU_BG_EFFECTS` (24, `menu_bgeffects.lsr`, opened just before the main menu) is a
+  full-width band (x 0, w 1, centered at y 0.4977, h 0.5042: 265-810 pixels down), and the
+  interface patch put it in the 4:3 area like any picture.
 - Ruled out on the way: the console on the game's list of screens on display (`0x5C5445`), a 45°
-  cap for the menu, and the 3D model viewport remap (`MODEL_RECT`), which the menu's world does
-  not go through.
+  cap for the menu, the 3D model viewport remap (`MODEL_RECT`), and remaking the menu's terrain
+  list (the game already does).
 
 **Design.**
 
@@ -76,16 +72,18 @@ own key and `[Debug] LogViews`, new, which logs every viewport and projection th
 - The effects' stubs copy the caller's projection parameters into the patch's own and pass that
   copy to the projection setter, in the caller's argument slot; the game's struct keeps its field
   of view, so its restore gives back the camera's.
-- No setting: it is a fix.
+- Screen 24 is a "both edges" screen, as the cinematic bars' (57) is: a widget that starts at the
+  left edge spans the screen, stretched as the game draws it without the patch.
+- No setting: they are fixes.
 
-**Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/terrain.c`, `src/debug_views.c` (the logger),
-`main.c`, `one_patch.h`; the mod's `README.md` and `CHANGELOG.md`;
-`docs/screenshots/menu-after.jpg` to retake.
+**Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/interface.c`,
+`src/debug_views.c` (the logger), `main.c`, `one_patch.h`; the mod's `README.md` and
+`CHANGELOG.md`; `docs/screenshots/menu-after.jpg` to retake.
 
-**Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene at full size and filling
-the screen; with `LogViews=1` no 1312 or 1009 mrad from `407b60` or `407d2b` in the menu. In a
-skirmish the battlefield still widens and the HUD's effects (the Fate orb) and the loading
-screen's flames look as before; quitting back to the menu and starting another skirmish too.
+**Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene as with `Keep4x3=0`,
+the mountains reaching both edges, the menu in the 4:3 area; the log has "interface: screen 24
+kept at both edges". In a skirmish the battlefield still widens and the HUD's effects (the Fate
+orb) and the loading screen's flames look as before; quitting back to the menu too.
 
 ## Heroes easier to spot (The One Patch)
 
