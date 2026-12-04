@@ -16,10 +16,8 @@ stretched.
 **A wide screen shows more of the battlefield (Hor+).** The game keeps a fixed horizontal
 field of view, so a 16:9 screen used to see the same width as 4:3 and less height. The patch
 widens the camera on the battlefield instead: the vertical view is the 4:3 one and the sides
-show more (60° → 75° horizontally at 16:9). Cutscenes keep the game's framing. The main menu's
-3D scene was made for the original 45°, and the widescreen executable's 60° showed the empty
-space at the sides of its set; the patch gives the menu 45° again, so the scene fills the
-screen.
+show more (60° → 75° horizontally at 16:9). The main menu's 3D scene and cutscenes keep the
+game's framing.
 
 **Menus and the HUD keep their 4:3 shape.** The interface is laid out in normalized
 coordinates for a 4:3 screen and was stretched to the width of a wide screen. With the patch it
@@ -162,7 +160,6 @@ as big.
 | `[Debug] LiveHealthBars` | `0` | `1` reads `[HealthBars]` again every second while the game runs, with `HealthBarsAboveGap` and `HealthBarsFit` (thousandths, `6` and `600`) and `HealthBarsBuildingTop` (hundredths of a building's half height, `150`), for tuning. |
 | `[Debug] LogOrders` | `0` | `1` logs how long each batch of orders took from being given to being carried out, and the average every 20 batches and at the end of a game. |
 | `[Debug] KeyFont`, `KeySize`, `KeyAlignH`, `KeyAlignV`, `KeyMarginX`, `KeyMarginY` | `2`, `30`, `1`, `1`, `4`, `3` | The look of the keys on the buttons: Fonts table id, text size and margins in thousandths of the screen, and the game's alignment values. Read every couple of seconds, so they can be changed while the game runs. `KeyTune=1` also logs the console's widgets. |
-| `[Debug] MenuFov` | `785` | The main menu scene's widest field of view, in milliradians (785 is 45°); `0` leaves the game's. |
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports and moving quads. |
 
 `Hotkeys.ini`, also next to the DLL, is written by the key editor and by the patch when the
@@ -266,7 +263,7 @@ site is checked against the bytes the game has there first. Addresses are for `R
 
 | Address | What it is | Patch |
 | --- | --- | --- |
-| `0x557212` | Main camera: field of view (`0xB4D200`, horizontal, radians) and aspect → projection (`0x5A9274`) and culling frustum (`0x5A9550`) | The field of view it loads at `0x557287` is widened so the vertical view is the 4:3 one, while the console screen is shown (its instance's byte `+0x31`); while the current map's path (`0xB6A9C4`, UTF-16, set to `MenuScene.wor` by `0x48DE01`) is the menu's scene, it is at most 45° |
+| `0x557212` | Main camera: field of view (`0xB4D200`, horizontal, radians) and aspect → projection (`0x5A9274`) and culling frustum (`0x5A9550`) | The field of view it loads at `0x557287` is widened so the vertical view is the 4:3 one, while the console screen is shown (its instance's byte `+0x31`) |
 
 **Interface** (`src/interface.c`). `GET_RENDER_SIZE` (`0x5A6453`, `ecx` = &width, `eax` =
 &height) answers the screen size to everything. The patched sites lay the interface out in a

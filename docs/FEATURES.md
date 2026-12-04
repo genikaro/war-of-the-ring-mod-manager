@@ -29,37 +29,34 @@ select heroes 1-3.
 
 ## Main menu scene fills a wide screen (The One Patch)
 
-**Status: In progress;** built on 2026-12-04, not yet seen in game.
+**Status: In progress;** the cause is not found yet.
 
 **Goal.** On a wide screen the main menu's 3D scene shows the empty space at the sides of its
-set (`docs/screenshots/menu-after.jpg`). Zoom in until the scene fills the screen.
+set (`docs/screenshots/menu-after.jpg`). Make the scene fill the screen.
 
-**What was found.** Two screenshots from the game with 0.9.0 (2026-12-04, 1920 × 1080, Russian
-executable) show the set ending at 12.5% and 87.5% of the width. The first idea, that Hor+ was
-widening the menu too, was wrong: with widening kept out of the menu (the console also had to be
-on the game's list of screens on display, `0x5C5445`), the menu looked exactly the same, and that
-change was taken back. The cause is the game's own field of view. The projection (`0x5A9274`)
-makes a D3DX vertical-FOV matrix (`0x695D22`) and multiplies both scales by the aspect, so the
-camera's field of view is horizontal and the width seen does not depend on the aspect. The
-widescreen executable raised that field of view from the original 45° to 60° for every view; the
-menu's set, framed for about 45°, covers 75% of the width at 60° (tan 23.4° against tan 30°),
-at any aspect. The menu's scene is loaded by `0x48DE01`, which copies "MenuScene.wor" into the
-current map's path (a path object at `0xB6A9B0`, its UTF-16 text inline at `+0x14`).
+**What was found** (2026-12-04, 1920 × 1080, Russian executable, screenshots from the game's
+own key):
 
-**Design.** In the camera's field of view hook (`op_camera_fov`, at `0x557287`), while the
-current map's path ends in `MenuScene.wor`, the field of view is at most 45° (785 mrad): the set
-then overfills the width a little, so no edge shows, and the view is cropped at the top and bottom
-compared with 60°. On the English executable (45°) nothing changes. The hook is now installed
-with `WidenView=0` too, since the menu needs it either way. `[Debug] MenuFov` (milliradians, read
-at start) changes the value for tuning; the log says when it first applies. No setting: it is a
-fix.
+- The scene is cut off by two straight vertical lines exactly at x = 240 and x = 1680, the edges
+  of the 4:3 area, through the mountains; the sky and a dark ground plane go on beyond them. A
+  field of view cannot do that, a viewport or a 4:3 clip can. The menu looked the same with 0.1.0
+  (2026-11-26), so it comes from something the patch has done from the start, most likely the
+  4:3 interface (`Keep4x3`).
+- Two fixes were tried and taken back, as neither changed the picture. Keeping Hor+ out of the
+  menu (the console also had to be on the game's list of screens on display, `0x5C5445`). And
+  capping the main camera's field of view at 45° while the map is `MenuScene.wor` (the current
+  map's path is the UTF-16 text at `0xB6A9C4`, set by `0x48DE01`): the log showed it applied
+  ("main menu scene, camera fov 1047 -> 785 mrad") and the menu stayed the same. The camera's
+  projection (`0x5A9274`) is a D3DX vertical-FOV matrix with both scales multiplied by the
+  aspect, so its field of view is horizontal.
+- The menu's own layout (`Menu_Main.lsr`) has no 3D view widget, so the 3D model viewport remap
+  (`MODEL_RECT`) is unlikely; the menus' effects projection (`src/effects.c`, narrowed to the
+  4:3 area) is set through the same setter (`0x5A9550`) that keeps the current camera and builds
+  the culling frustum, and is a candidate.
 
-**Files.** `mods/the-one-patch/src/view.c`; the mod's `README.md` and `CHANGELOG.md`;
-`docs/screenshots/menu-after.jpg` to retake.
-
-**Checks.** The main menu at 1920 × 1080, on first start and after quitting a skirmish: no set
-edges, the tower and the army in view; the log has "view: main menu scene, camera fov 1047 ->
-785 mrad". The battlefield still widens (75° across at 16:9), and cutscenes keep their framing.
+**Next.** One run to the main menu with `[Interface] Keep4x3=0` and `[Debug] LogScreens=1`, and a
+screenshot: if the scene then fills the screen, the 4:3 interface is the cause, and the log names
+the screens and 3D viewports the menu uses.
 
 ## Heroes easier to spot (The One Patch)
 
