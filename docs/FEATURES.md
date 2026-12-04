@@ -74,9 +74,12 @@ remake the game makes, with the code that made it):
   of view, so its restore gives back the camera's.
 - The band of mountains spans the screen, stretched as the game draws it without the patch, so
   it stays lined up with the 3D scene (which fills the screen with the game's horizontal field of
-  view) and the scene's volcanoes stay on its mountains. The quads placed while screen 24 opens
-  are remembered (`op_place_control`, with `op_loading_screen` = 24), and a full-width one is
-  mapped to the whole screen; one whose memory another screen reuses is forgotten. A first try
+  view) and the scene's volcanoes stay on its mountains. The widgets screen 24 makes as it opens
+  are remembered; a full-width quad placed while one of them updates (its position comes through
+  `op_widget_tracked` just before; no screen opening at the time) is the band's and is mapped to
+  the whole screen; one whose memory another screen reuses is forgotten. (Remembering the quads
+  placed while the screen opens caught only two zero-width placeholders: the band's quad is
+  placed at the widget's first update.) A first try
   made screen 24 a "both edges" screen like the cinematic bars' (57): the band moved to the
   left edge but kept its width, because a picture's quad keeps the width it got when the screen
   opened (only animated quads, like the bars, are resized on each update), so it ended at
@@ -89,7 +92,7 @@ remake the game makes, with the code that made it):
 
 **Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene as with `Keep4x3=0`,
 the mountains reaching both edges, the volcanoes on them, the menu in the 4:3 area; the log has
-"interface: main menu backdrop quad 1 ... spans the screen". In a skirmish the battlefield still widens and the HUD's effects (the Fate
+"interface: the main menu's band of mountains (quad 1) spans the screen". In a skirmish the battlefield still widens and the HUD's effects (the Fate
 orb) and the loading screen's flames look as before; quitting back to the menu too.
 
 ## Heroes easier to spot (The One Patch)

@@ -191,6 +191,30 @@ int op_loading_screen = -1;   /* Screens table index being loaded, or -1 */
 static struct { BYTE *widget; int side; int spans; } edge_widgets[512];
 static int edge_widget_count;
 
+/* The main menu's band of mountains: the full-width picture of SCREEN_MENU_BG_EFFECTS
+ * (menu_bgeffects.lsr: x 0, w 1, centered at y 0.4977, h 0.5042) in front of its 3D scene. The
+ * scene fills the screen with the game's horizontal field of view, so the band has to be
+ * stretched across the screen as the game draws it, or the scene's volcanoes come off their
+ * mountains and the mountains end in straight lines at the 4:3 area's edges. The screen's widgets
+ * are remembered as it opens; a full-width quad placed while one of them updates (its position
+ * comes through op_widget_tracked just before) is the band's, and is mapped to the whole screen.
+ * (A picture's quad keeps the width it got when the screen opened, so widening the widget does
+ * not stretch it.) */
+#define SCREEN_MENU_BG_EFFECTS 0x18
+static BYTE *backdrop_widgets[8];
+static int backdrop_widget_count;
+static BYTE *backdrop_controls[16];
+static int backdrop_count;
+static BYTE *updating_widget;   /* the widget whose update is placing its quads */
+
+static int backdrop_widget_index(BYTE *widget)
+{
+    for (int i = 0; i < backdrop_widget_count; i++)
+        if (backdrop_widgets[i] == widget)
+            return i;
+    return -1;
+}
+
 static int find_edge_widget(BYTE *widget)
 {
     for (int i = 0; i < edge_widget_count; i++)
@@ -215,6 +239,13 @@ static float spare_half(void)
 
 void __cdecl op_widget_constructed(BYTE *widget)
 {
+    updating_widget = NULL;   /* a widget being made is not an update */
+    int b = backdrop_widget_index(widget);
+    if (b >= 0)
+        backdrop_widgets[b] = backdrop_widgets[--backdrop_widget_count];
+    if (op_loading_screen == SCREEN_MENU_BG_EFFECTS &&
+        backdrop_widget_count < (int)(sizeof backdrop_widgets / sizeof *backdrop_widgets))
+        backdrop_widgets[backdrop_widget_count++] = widget;
     int side = screen_side(op_loading_screen);
     for (int i = 0; i < edge_widget_count; i++)
         if (edge_widgets[i].widget == widget) {
@@ -244,6 +275,7 @@ void __cdecl op_screen_loaded(int screen)
  * from the 4:3 area's; its quads, texts and hit test all follow. */
 void __cdecl op_widget_tracked(BYTE *widget, float *rect)
 {
+    updating_widget = widget;
     int i = find_edge_widget(widget);
     float shift = i < 0 ? 0.0f : spare_half();
     if (shift == 0.0f)
@@ -330,16 +362,6 @@ static void trace_moving_quad(BYTE *control)
     op_log("%s", line);
 }
 
-/* The main menu's band of mountains: the full-width picture of SCREEN_MENU_BG_EFFECTS
- * (menu_bgeffects.lsr: x 0, w 1, centered at y 0.4977, h 0.5042) in front of its 3D scene. The
- * scene fills the screen with the game's horizontal field of view, so the band has to be
- * stretched across the screen as the game draws it, or the scene's volcanoes come off their
- * mountains and the mountains end in straight lines at the 4:3 area's edges. Its quads are
- * remembered as the screen opens; a picture's quad keeps the width it got then. */
-#define SCREEN_MENU_BG_EFFECTS 0x18
-static BYTE *backdrop_controls[16];
-static int backdrop_count;
-
 static int backdrop_index(BYTE *control)
 {
     for (int i = 0; i < backdrop_count; i++)
@@ -348,16 +370,16 @@ static int backdrop_index(BYTE *control)
     return -1;
 }
 
-static void note_backdrop(BYTE *control)
+/* A full-width quad placed while one of the band's widgets updates is the band's. */
+static void note_backdrop(BYTE *control, int full_width)
 {
     int i = backdrop_index(control);
-    if (op_loading_screen == SCREEN_MENU_BG_EFFECTS) {
-        if (i < 0 && backdrop_count < (int)(sizeof backdrop_controls / sizeof *backdrop_controls)) {
-            backdrop_controls[backdrop_count++] = control;
-            op_log("interface: main menu backdrop quad %d (x %d, w %d thousandths) spans the screen",
-                   backdrop_count, (int)(F(control, CONTROL_NX) * 1000), (int)(F(control, CONTROL_NW) * 1000));
-        }
-    } else if (op_loading_screen >= 0 && i >= 0) {
+    if (i < 0 && full_width && op_loading_screen < 0 && updating_widget &&
+        backdrop_widget_index(updating_widget) >= 0 &&
+        backdrop_count < (int)(sizeof backdrop_controls / sizeof *backdrop_controls)) {
+        backdrop_controls[backdrop_count++] = control;
+        op_log("interface: the main menu's band of mountains (quad %d) spans the screen", backdrop_count);
+    } else if (i >= 0 && op_loading_screen >= 0 && op_loading_screen != SCREEN_MENU_BG_EFFECTS) {
         /* Its memory now belongs to a quad of another screen. */
         backdrop_controls[i] = backdrop_controls[--backdrop_count];
     }
@@ -371,11 +393,11 @@ void __cdecl op_place_control(BYTE *control)
         trace_moving_quad(control);
     if (!op_config.interface_4x3 || h <= 0 || w * 3 <= h * 4)
         return;
-    note_backdrop(control);
     float interface_width = (float)h * 4.0f / 3.0f;
     float offset = ((float)w - interface_width) * 0.5f;
     float nx = F(control, CONTROL_NX), nw = F(control, CONTROL_NW);
     int full_width = nx <= 0.001f && nx + nw >= 0.999f;
+    note_backdrop(control, full_width);
     int nearly_full_width = nx <= SPAN_SLACK && nx + nw >= 1.0f - SPAN_SLACK;
     int no_art = *(DWORD *)(control + CONTROL_ART_STATE) == 0;
     DWORD color = *(DWORD *)(control + CONTROL_COLOR);
