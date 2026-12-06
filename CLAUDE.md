@@ -19,8 +19,8 @@ Follow these on every change.
    folder.
 3. **The mod manager's versions in `docs/CHANGELOG.md`.** Every change to `ModManager.exe` or
    `loader.exe` gets a line under `## [Unreleased]`. A release moves those lines under
-   `## [x.y.z] - YYYY-MM-DD` and sets the same version in `launcher/launcher.rc` (`FILEVERSION`,
-   `PRODUCTVERSION` and both version strings) and in `launcher/launcher.manifest`
+   `## [x.y.z] - YYYY-MM-DD` and sets the same version in `launcher/version.h` (both defines;
+   `launcher.rc` and `loader/loader.rc` take it from there) and in `launcher/launcher.manifest`
    (`assemblyIdentity`, as `x.y.z.0`).
 4. **The One Patch's changes in `mods/the-one-patch/CHANGELOG.md`.** Every change to the mod
    (its code, `mod.json`, `hotkeys.json`, `TheOnePatch.ini`) gets a line under

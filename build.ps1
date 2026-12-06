@@ -54,13 +54,17 @@ function Build-Binary([string]$Name, [string[]]$Sources, [string]$Output, [strin
 
 $crt = Join-Path $root 'tools\crt.c'
 $launch = Join-Path $root 'loader\launch.c'
+$launcher = Join-Path $root 'launcher'
 
-# The loader: a 32-bit console program that starts Rings.exe with the mods loaded.
-Build-Binary 'loader' @((Join-Path $root 'loader\loader.c'), $launch, $crt) (Join-Path $build 'loader.exe') `
-    @('--subsystem', 'console', '-e', '_start')
+# The loader: a 32-bit console program that starts Rings.exe with the mods loaded. Its version
+# info has the mod manager's version, from launcher\version.h.
+$loader = Join-Path $root 'loader'
+$resources = Join-Path $obj 'loader-resources.o'
+Invoke-Tool windres -F pe-i386 --include-dir $loader --include-dir $launcher -i (Join-Path $loader 'loader.rc') -o $resources
+Build-Binary 'loader' @((Join-Path $loader 'loader.c'), $launch, $crt) (Join-Path $build 'loader.exe') `
+    @('--subsystem', 'console', '-e', '_start') @($resources)
 
 # The mod manager: the window players use to find the game, tick mods and play.
-$launcher = Join-Path $root 'launcher'
 $resources = Join-Path $obj 'launcher-resources.o'
 Invoke-Tool windres -F pe-i386 --include-dir $launcher -i (Join-Path $launcher 'launcher.rc') -o $resources
 $sources = @(Get-ChildItem $launcher -Filter *.c | ForEach-Object FullName) + $launch + $crt
@@ -98,15 +102,59 @@ function Merge-Settings([string]$From, [string]$To) {
     Write-Host "added to ${To}: $(@($missing.Values | ForEach-Object { $_ }) -join ', ')"
 }
 
+# Version info for a mod's DLL, from its mod.json: the name (its English text, when it has
+# several), the version and the DLL's file name. Returns the compiled resource object.
+function Build-ModResources([string]$Name, $Manifest) {
+    $title = $Manifest.name
+    if ($title -and $title -isnot [string]) { $title = if ($title.en) { $title.en } else { @($title.PSObject.Properties.Value)[0] } }
+    if (-not $title) { $title = $Name }
+    $version = if ($Manifest.version) { [string]$Manifest.version } else { '0' }
+    $numbers = @(($version -split '[.+-]') | Select-Object -First 4 | ForEach-Object {
+        if ($_ -match '^\d{1,5}') { [Math]::Min(65535, [int]$Matches[0]) } else { 0 }
+    })
+    while ($numbers.Count -lt 4) { $numbers += 0 }
+    # An .rc string escapes backslashes, and doubles its quotes.
+    $text = { param($s) '"' + ($s -replace '\\', '\\' -replace '"', '""') + '"' }
+    $rc = @"
+1 VERSIONINFO
+FILEVERSION $($numbers -join ',')
+PRODUCTVERSION $($numbers -join ',')
+FILEOS 0x4
+FILETYPE 0x2
+BEGIN
+    BLOCK "StringFileInfo"
+    BEGIN
+        BLOCK "040904b0"
+        BEGIN
+            VALUE "FileDescription", $(& $text "$title (a War of the Ring mod)")
+            VALUE "FileVersion", $(& $text $version)
+            VALUE "OriginalFilename", $(& $text $Manifest.dll)
+            VALUE "ProductName", $(& $text $title)
+            VALUE "ProductVersion", $(& $text $version)
+        END
+    END
+    BLOCK "VarFileInfo"
+    BEGIN
+        VALUE "Translation", 0x409, 1200
+    END
+END
+"@
+    $source = Join-Path $obj "$Name-resources.rc"
+    [IO.File]::WriteAllText($source, $rc, [Text.UTF8Encoding]::new($false))
+    $resources = Join-Path $obj "$Name-resources.o"
+    Invoke-Tool windres -F pe-i386 -c 65001 -i $source -o $resources
+    $resources
+}
+
 # Each mod folder with a src/ folder builds into build/mods/<mod>/, with its .ini beside it.
 foreach ($mod in Get-ChildItem (Join-Path $root 'mods') -Directory) {
     $src = Join-Path $mod.FullName 'src'
     if (-not (Test-Path $src)) { continue }
-    $manifest = Get-Content (Join-Path $mod.FullName 'mod.json') -Raw | ConvertFrom-Json
+    $manifest = Get-Content (Join-Path $mod.FullName 'mod.json') -Raw -Encoding UTF8 | ConvertFrom-Json
     $dest = Join-Path $build "mods\$($mod.Name)"
     $sources = @(Get-ChildItem $src -Filter *.c | ForEach-Object FullName) + $crt
     Build-Binary $mod.Name $sources (Join-Path $dest $manifest.dll) `
-        @('--shared', '-e', '_DllMain@12', '--image-base', '0x6A000000')
+        @('--shared', '-e', '_DllMain@12', '--image-base', '0x6A000000') @(Build-ModResources $mod.Name $manifest)
     foreach ($extra in Get-ChildItem $mod.FullName -File | Where-Object { $_.Extension -in '.ini', '.json' }) {
         if ($extra.Extension -eq '.ini') { Merge-Settings $extra.FullName (Join-Path $dest $extra.Name) }
         else { Copy-Item $extra.FullName $dest -Force }

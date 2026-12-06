@@ -4,6 +4,64 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Fewer false virus alarms (mod manager, The One Patch)
+
+**Status: In progress;** built and checked on 2026-12-06 (the checks below), not released yet.
+Whether Defender's cloud model passes the next release shows only once it is downloaded.
+
+**Goal.** Windows Defender blocked the 0.5.1 release zip when it was downloaded from ModDB
+(2026-12-06): `Trojan:Win32/Tecabans.STV!cl`, a verdict of Microsoft's cloud machine learning on
+that one file, which then stood for the same zip on GitHub too. Each file in it scans clean on
+its own, and so do the older zips. In November `build\loader.exe` was flagged once the same way
+(`Program:Win32/Bearfoos.AE!ml`). The binaries look like hand-made malware to such a model:
+small, no C runtime, unsigned, `loader.exe` and `TheOnePatch.dll` with no version info, and
+`launch.c` loads the mods into the game the way malware injects code. The 0.5.1 zip itself is
+reported to Microsoft as a false positive. Make the next builds look less like malware; nothing
+here can guarantee that the model passes them.
+
+**Design.**
+
+1. *Version info for every binary.* `loader.exe` gets `loader/loader.rc`: version info
+   ("War of the Ring Mod Manager loader", `loader.exe`) and a manifest, `loader/loader.manifest`
+   (run as the user, the supported Windows versions; no assembly identity, so it holds no
+   version). The mod manager's version moves from `launcher/launcher.rc` into
+   `launcher/version.h`, which both `.rc` files include, so that a release still sets it in one
+   place (and in `launcher.manifest`). Each mod DLL gets version info made by `build.ps1` from
+   its `mod.json`: `name` (its English text) as the description and product name, `version`,
+   and `dll` as the file name. A mod needs nothing of its own for it.
+2. *`LoadLibraryW` from the import table* (`loader/launch.c`). The address of `LoadLibraryW`
+   for the remote thread came from `GetProcAddress(GetModuleHandleA("kernel32.dll"), ...)`, the
+   textbook pattern of an injector. It is now taken from the program's own imports (the same
+   address: kernel32 is mapped at the same place in every 32-bit process). `LoadLibraryW` joins
+   `tools/imports/kernel32.def`.
+3. *No `loader.exe` in the release zip.* It is the command-line way in, for development;
+   players use `ModManager.exe`, which has the same launch code. `build.ps1` still builds it,
+   and `run.ps1` still uses it. The release zip holds `ModManager.exe`, `LICENSE` and the mods.
+
+Signing the binaries would help the most, but needs a certificate (SignPath Foundation for open
+source, or Azure Artifact Signing): a later step.
+
+**Files.** `loader/loader.rc`, `loader/loader.manifest`, `launcher/version.h` (new);
+`launcher/launcher.rc`, `loader/launch.c`, `tools/imports/kernel32.def`, `build.ps1`;
+`CLAUDE.md` (where the version is set), `README.md` (the layout table), both changelogs.
+
+**Checks.** Done on 2026-12-06 (Windows 11), except the last:
+
+- `./build.ps1` builds with no warnings.
+- The version info (file properties): `ModManager.exe` "War of the Ring Mod Manager" 0.5.1.0
+  as before; `loader.exe` "War of the Ring Mod Manager loader" 0.5.1.0, with its manifest;
+  `TheOnePatch.dll` "The One Patch (a War of the Ring mod)" 0.11.2.0. `loader.exe` imports
+  `LoadLibraryW` and neither `GetProcAddress` nor `GetModuleHandleA`; the launch code in both
+  programs reads the address from `__imp__LoadLibraryW@4`.
+- `loader.exe` starts a stand-in `Rings.exe` (a small 32-bit program that writes whether a
+  test DLL's file was there when its own code ran) with the test DLL, then with
+  `TheOnePatch.dll` and the test DLL: each time the DLLs load, the stand-in runs after them,
+  and `TheOnePatch.log` ends with `ready`. `ModManager.exe` was not started against it; it
+  builds the same `launch.c`.
+- Defender (`MpCmdRun -Scan`) finds nothing in the three binaries or in a zip with the new
+  contents.
+- The next release, downloaded from ModDB and GitHub, is not blocked.
+
 ## Fixes from a code review: launching, saving, paths, patch safety (mod manager, The One Patch)
 
 **Status: In progress;** released in the mod manager 0.5.1 and The One Patch 0.11.2

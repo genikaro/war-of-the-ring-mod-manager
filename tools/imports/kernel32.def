@@ -84,3 +84,5 @@ FlushFileBuffers@4
 MoveFileExW@12
 VirtualFreeEx@16
 SetLastError@4
+; The address the launch code gives the game's thread that loads a mod.
+LoadLibraryW@4

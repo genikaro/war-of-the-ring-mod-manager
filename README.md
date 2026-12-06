@@ -227,7 +227,7 @@ or reach out to [genikaro](https://github.com/genikaro) on GitHub.
 | Path | Contents |
 | --- | --- |
 | `launcher/` | `ModManager.exe`: the window players use. |
-| `loader/` | `launch.c`, which starts the game with mods and loads their DLLs into it before the game's code runs, and `loader.exe`, the same from the command line. |
+| `loader/` | `launch.c`, which starts the game with mods and loads their DLLs into it before the game's code runs, and `loader.exe`, the same from the command line, for development (the release zip leaves it out). |
 | `mods/<mod>/` | One folder per mod: `mod.json`, its settings `.ini`, `src/`, `README.md`, `CHANGELOG.md`. |
 | `docs/` | The mod manager's [changelog](docs/CHANGELOG.md), the [plans](docs/FEATURES.md) of features before they are built, the [gallery](docs/GALLERY.md), and the `screenshots/` in this README. |
 | `tools/` | Import definitions for the Windows DLLs the binaries call, a tiny C runtime, DirectInput key names (`dik.h`), `hotkey-names.ps1`, and `draw-icon.ps1`, which draws the mod manager's icon (`launcher/ModManager.ico`). |

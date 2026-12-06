@@ -1,10 +1,18 @@
 # Mod Manager changelog
 
 Versions of the mod manager: `ModManager.exe` (`launcher/`) and `loader.exe` (`loader/`). The
-version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
+version is set in `launcher/version.h`. Each mod keeps its own changelog, like
 [The One Patch's](../mods/the-one-patch/CHANGELOG.md).
 
 ## [Unreleased]
+
+### Changed
+
+- Antivirus programs should take the mod manager for malware less often (Windows Defender
+  blocked the 0.5.1 zip as a virus, a false alarm). The release zip leaves out `loader.exe`, the
+  command-line way to start the game with mods, which players do not need: `ModManager.exe`
+  starts the game the same way. `loader.exe` now has its name and version in its file
+  properties, like `ModManager.exe`.
 
 ## [0.5.1] - 2026-12-06
 

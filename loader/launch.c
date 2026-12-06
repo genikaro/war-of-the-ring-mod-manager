@@ -104,11 +104,12 @@ int wotr_launch(const WCHAR *game_dir, const WCHAR *const *dlls, int count, cons
     if (!parked)
         return fail(error, WOTR_PREPARE_FAILED, -1, 0, &pi);
 
-    /* Load each mod. kernel32 is mapped at the same address in every 32-bit process. A mod
+    /* Load each mod. kernel32 is mapped at the same address in every 32-bit process, so the
+     * address of LoadLibraryW in this program's imports is its address in the game too (not
+     * looked up with GetProcAddress, which antivirus models take for an injector). A mod
      * counts as loaded only when LoadLibraryW has returned, with a module: a thread still
      * running has the exit code STILL_ACTIVE, which is not 0. */
-    LPTHREAD_START_ROUTINE load_library =
-        (LPTHREAD_START_ROUTINE)GetProcAddress(GetModuleHandleA("kernel32.dll"), "LoadLibraryW");
+    LPTHREAD_START_ROUTINE load_library = (LPTHREAD_START_ROUTINE)(void *)LoadLibraryW;
     for (int m = 0; m < count; m++) {
         int bytes = (lstrlenW(dlls[m]) + 1) * (int)sizeof(WCHAR);
         void *remote = VirtualAllocEx(pi.hProcess, NULL, bytes, MEM_COMMIT | MEM_RESERVE, PAGE_READWRITE);
