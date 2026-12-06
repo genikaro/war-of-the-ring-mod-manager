@@ -173,7 +173,8 @@ as big.
 | `[Debug] LogScreens` | `0` | `1` logs every screen as it opens (by its Screens table index), plus details for research: 3D model viewports, moving quads and the main menu's band quads. |
 
 `Hotkeys.ini`, also next to the DLL, is written by the key editor and by the patch when the
-game saves a profile's keys. It lists the keys that differ from the game's, by the names in
+game saves a profile's keys, each time whole or not at all (through `Hotkeys.ini.tmp`), so a
+failed save leaves the keys it had. It lists the keys that differ from the game's, by the names in
 `hotkeys.json` (`GUARD=G`, `QUICK_SAVE=Ctrl+Q`, `GARRISON=` for no key); see
 [HOTKEYS.md](HOTKEYS.md). Delete it to let each profile keep its own keys again.
 

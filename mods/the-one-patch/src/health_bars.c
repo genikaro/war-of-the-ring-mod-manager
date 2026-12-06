@@ -153,19 +153,17 @@ static void read_live(void)
     if (!op_config.live_health_bars || (int)(now - next_read) < 0)
         return;
     next_read = now + 1000;
-    char ini[MAX_PATH];
-    op_mod_file(ini, "TheOnePatch.ini");
-    int show = GetPrivateProfileIntA("HealthBars", "Show", op_config.health_show, ini);
+    int show = op_ini_int("HealthBars", "Show", op_config.health_show);
     if (show == SHOW_ALWAYS && op_config.health_show != SHOW_ALWAYS)
         B(BARS, BARS_SHOW_ALL) = 1;
     op_config.health_show = show;
-    op_config.health_place = GetPrivateProfileIntA("HealthBars", "Place", op_config.health_place, ini);
-    op_config.health_colors = GetPrivateProfileIntA("HealthBars", "Colors", op_config.health_colors, ini);
-    op_config.health_scale = GetPrivateProfileIntA("HealthBars", "Scale", op_config.health_scale, ini);
-    op_config.hero_bar = GetPrivateProfileIntA("Heroes", "Bar", op_config.hero_bar, ini);
-    above_gap = GetPrivateProfileIntA("Debug", "HealthBarsAboveGap", ABOVE_GAP, ini) / 1000.0f;
-    fit = GetPrivateProfileIntA("Debug", "HealthBarsFit", FIT, ini) / 1000.0f;
-    building_top = GetPrivateProfileIntA("Debug", "HealthBarsBuildingTop", BUILDING_TOP, ini) / 100.0f;
+    op_config.health_place = op_ini_int("HealthBars", "Place", op_config.health_place);
+    op_config.health_colors = op_ini_int("HealthBars", "Colors", op_config.health_colors);
+    op_config.health_scale = op_ini_int("HealthBars", "Scale", op_config.health_scale);
+    op_config.hero_bar = op_ini_int("Heroes", "Bar", op_config.hero_bar);
+    above_gap = op_ini_int("Debug", "HealthBarsAboveGap", ABOVE_GAP) / 1000.0f;
+    fit = op_ini_int("Debug", "HealthBarsFit", FIT) / 1000.0f;
+    building_top = op_ini_int("Debug", "HealthBarsBuildingTop", BUILDING_TOP) / 100.0f;
 }
 
 static Box empty_box(void)

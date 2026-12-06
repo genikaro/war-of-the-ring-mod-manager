@@ -114,9 +114,7 @@ __asm__(
 
 void op_debug_views_install(void)
 {
-    char ini[MAX_PATH];
-    op_mod_file(ini, "TheOnePatch.ini");
-    if (!GetPrivateProfileIntA("Debug", "LogViews", 0, ini))
+    if (!op_ini_int("Debug", "LogViews", 0))
         return;
     int patched = 0, total = 0;
     for (unsigned i = 0; i < sizeof viewport_sites / sizeof *viewport_sites; i++, total++)

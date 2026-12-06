@@ -38,11 +38,11 @@ typedef struct {
     HkEntry entry[HK_SLOTS];
 } HkTable;
 
-static char ini_path[MAX_PATH];
+static WCHAR ini_path[MAX_PATH];
 
 static int ini_exists(void)
 {
-    return GetFileAttributesA(ini_path) != INVALID_FILE_ATTRIBUTES;
+    return GetFileAttributesW(ini_path) != INVALID_FILE_ATTRIBUTES;
 }
 
 static void game_defaults(HkTable *table)
@@ -61,11 +61,15 @@ static int name_index(const char *name, int len)
 
 static void apply(HkTable *table, const char *what)
 {
+    static WCHAR wide[16384];
     static char section[32768];
     if (!ini_exists())
         return;
     game_defaults(table);
-    int got = GetPrivateProfileSectionA("Keys", section, sizeof section, ini_path), applied = 0, bad = 0;
+    /* The lines, each ending in a 0, and a 0 after the last; the names and keys are ASCII. */
+    int got = GetPrivateProfileSectionW(L"Keys", wide, sizeof wide / sizeof *wide, ini_path);
+    got = got ? WideCharToMultiByte(CP_UTF8, 0, wide, got + 1, section, sizeof section, NULL, NULL) - 1 : 0;
+    int applied = 0, bad = 0;
     for (char *line = section; line < section + got && *line; line += lstrlenA(line) + 1) {
         if (*line == ';' || *line == '#')
             continue;
@@ -113,7 +117,7 @@ static void write_back(const HkTable *table)
         listed++;
     }
 
-    HANDLE file = CreateFileA(ini_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
+    HANDLE file = CreateFileW(ini_path, GENERIC_READ, FILE_SHARE_READ, NULL, OPEN_EXISTING, 0, NULL);
     DWORD got = 0;
     if (file != INVALID_HANDLE_VALUE) {
         ReadFile(file, old, sizeof old - 1, &got, NULL);
@@ -126,14 +130,10 @@ static void write_back(const HkTable *table)
         if (same)
             return;
     }
-    file = CreateFileA(ini_path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (file == INVALID_HANDLE_VALUE) {
-        op_log("keys: could not write Hotkeys.ini (error %u)", GetLastError());
+    if (!op_replace_file(ini_path, text, n)) {
+        op_log("keys: could not write Hotkeys.ini (error %u); it keeps the keys it had", GetLastError());
         return;
     }
-    DWORD written;
-    WriteFile(file, text, n, &written, NULL);
-    CloseHandle(file);
     op_log("keys: the game saved a profile's keys; %d differ from the defaults, written to Hotkeys.ini", listed);
 }
 
@@ -336,7 +336,7 @@ static int quick_install(void)
 
 void op_hotkeys_install(void)
 {
-    op_mod_file(ini_path, "Hotkeys.ini");
+    op_mod_file(ini_path, L"Hotkeys.ini");
     int patched = 0;
     patched += op_patch_call(LOAD_SITE, HK_LOAD, op_hk_load_stub, "profile keys load");
     patched += op_patch_call(NEW_PROFILE_SITE, HK_DEFAULTS, op_hk_defaults_stub, "new profile keys");

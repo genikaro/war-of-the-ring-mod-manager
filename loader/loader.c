@@ -70,6 +70,7 @@ void __cdecl start(void)
         case WOTR_MOD_MISSING: die("a mod DLL was not found", 0);
         case WOTR_START_FAILED: die("could not start Rings.exe", error.code);
         case WOTR_MOD_FAILED: die("a mod DLL failed to load (see its log next to the DLL)", 0);
+        case WOTR_MOD_TIMEOUT: die("a mod DLL did not finish loading in 30 seconds; the game was closed", 0);
         default: die("could not prepare the game for the mods", error.code);
         }
     }

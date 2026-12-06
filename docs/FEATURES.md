@@ -4,6 +4,112 @@ Plans for the mod manager and its mods, written before they are built (see `CLAU
 feature has a status: **Planned**, **In progress** or **Done**, with the version it shipped in.
 Newest first. A large design may live in its own file, linked from here.
 
+## Fixes from a code review: launching, saving, paths, patch safety (mod manager, The One Patch)
+
+**Status: In progress;** built and checked outside the game on 2026-12-06 (the checks below),
+not released and not yet played with.
+
+**Goal.** A review of the code (2026-12-06) found places where a failure was reported as
+success, or left the game or the player's files in a bad state. Each was checked against the
+code. Fix them all, so that a launch, a save or a patch either works or says that it did not.
+
+**Design.**
+
+1. *A mod that takes over 30 s to load counted as loaded* (`loader/launch.c`). The wait's
+   result was ignored, and a thread still running has the exit code 259 (`STILL_ACTIVE`), which
+   is not 0. Now only a thread that ended counts, with its exit code read. A timeout closes the
+   game and is its own error, `WOTR_MOD_TIMEOUT`: the manager says the mod did not finish
+   loading within 30 seconds and links its log; `loader.exe` says the same.
+2. *The game could stay parked on its entry point* (`loader/launch.c`). Putting the entry
+   point's two bytes back, their protection, the instruction cache and resuming the main
+   thread were not checked, and neither were the thread's suspend and resume while it is parked.
+   Each is now a step that must work, or the launch fails and closes the game. Every failure
+   goes through one cleanup: the game is terminated and waited for (up to 5 s, so it is gone
+   from the process list before the manager checks for a running game), and the process and
+   thread handles are closed. Each mod's path in the game's memory is freed once it is loaded.
+3. *Closing the manager while the game starts stranded the game* (`launcher/main.c`). Close
+   (the button, Alt+F4 or the taskbar) ended the manager and its launch thread with it, which
+   left `Rings.exe` suspended or spinning on its entry point, and **Play** then said that the
+   game is already running. Now `WM_CLOSE` during a launch hides the window and remembers the
+   request; the launch finishes (the game starts, or a failed start is closed), then the
+   manager quits.
+4. *The screen hooks could install half-way* (`interface.c`, `key_letters.c`). The hook on a
+   screen opening (`0x5C8D2F`) and the one on its freeing (`0x5C8B34`) were installed one by
+   one. With only the first, the key letters could write to a freed console, the crash fixed in
+   0.11.1. Now both sites are checked first and both are hooked, or neither (the freeing first,
+   which alone does nothing). `op_screens_tracked()` says whether they are in; the key letters
+   are not installed without them, and Hor+ never widens (it already finds no screen).
+5. *A patch site was read without checking that it can be read* (`main.c`). On a `Rings.exe`
+   the patch does not know, an address could point at no memory, and reading it would crash the
+   game in `DllMain`. `op_readable(addr, len)` checks with `VirtualQuery` that the bytes are
+   committed and readable, and `op_code_is(addr, expect, len)` checks that before comparing;
+   the patch helpers use it, and so do the all-or-none checks in `loading.c` and `orders.c`
+   that read the code themselves. Making the code writable is checked too: a site that cannot
+   be made writable is skipped and logged. The test in a stand-in `Rings.exe` (below) found one
+   more read while installing: `set_hud_scale` in `interface.c` reads the game's three tooltip
+   constants, and now leaves its own values when they cannot be read (the tooltip sites that
+   would use them are then skipped too).
+6. *Paths with characters outside the system's code page* (`main.c`, `hotkeys.c`, and every
+   live re-read of the settings). The DLL took its folder from `GetModuleFileNameA`, so in such
+   a folder it found neither `TheOnePatch.ini` nor `Hotkeys.ini` and wrote no log: the game ran
+   on the defaults while the manager showed the player's settings. Now the DLL keeps its paths
+   in UTF-16 and uses the `W` functions. `op_ini_int(section, key, fallback)` reads
+   `TheOnePatch.ini` for every module, in place of each module's own `GetPrivateProfileIntA`.
+7. *Settings that could not be written looked saved* (`launcher/main.c`, `launcher/mods.c`).
+   A mod's option, a mod's tick, the language and the game folder are written at once, and
+   the result was ignored: a manager under `Program Files` (it runs as the user, and Windows
+   does not redirect its writes) saved nothing and said nothing. Now a failed write shows an
+   error under the mod list naming the file ("the file or its folder may be read-only"), and
+   the option or tick goes back to what the file still holds. A language or game folder that
+   could not be saved is used all the same until the manager is closed.
+8. *Saving the keys emptied `Hotkeys.ini` before the new keys were written*
+   (`launcher/hotkeys.c`, the DLL's `hotkeys.c`). Both now write `Hotkeys.ini.tmp` beside it,
+   check the write, then move it over the old file (`MoveFileExW`, replacing it). On a failure
+   the old file is whole. The game's writer logs a failure instead of success.
+9. *`mod.json` was read loosely, and a broken one hid the mod* (`launcher/json.c`,
+   `launcher/mods.c`). The reader now takes JSON as written in RFC 8259: nothing after the
+   value, numbers by the JSON grammar, only the escapes JSON has, no raw control characters in
+   strings. Numbers are read as integers clamped to the `int` range, a fraction dropped (an
+   exponent applied). A mod folder whose `mod.json` cannot be read, is not valid JSON (with the
+   line of the error), or names no `"dll"` shows in the list with that reason, and cannot be
+   ticked, like a mod whose DLL is missing. A folder without a `mod.json` is still not a mod.
+
+**Files.** `loader/launch.c`, `launch.h`, `loader.c`; `launcher/main.c`, `mods.c`, `json.c`,
+`hotkeys.c`, `util.c`, `ui.c`, `text.c`, `launcher.h`; `tools/imports/kernel32.def`;
+`mods/the-one-patch/src/main.c`, `one_patch.h`, `interface.c`, `key_letters.c`, `hotkeys.c`,
+`loading.c`, `orders.c`, `health_bars.c`, `heroes.c`, `debug_views.c`; both changelogs.
+
+**Checks.** Done on 2026-12-06 (Windows 11, code page 1252), except the last:
+
+- `./build.ps1` builds with no warnings.
+- `loader.exe` against a stand-in `Rings.exe` (a small 32-bit program that writes a file once
+  it runs) and test DLLs: a DLL that loads starts the stand-in; one whose `DllMain` returns
+  `FALSE` gives the load error, and no stand-in is left; one whose `DllMain` sleeps 35 s gives
+  the timeout error after 30.1 s, the stand-in never ran and none is left. The loader before
+  the fix, with the slow DLL, said `game started` after 35 s.
+- `TheOnePatch.dll` loaded by `loader.exe` into the stand-in from `t\Моды Ωmega\`: before the
+  `set_hud_scale` fix it crashed in `DllMain` (the loader then reported the load error and left
+  nothing running); after it, the game starts, `TheOnePatch.log` is written next to the DLL with
+  `config: Width=1234` from the `.ini`, `keys: … Hotkeys.ini decides the keys`, all 121 sites
+  skipped as not the expected code, `key letters: not shown, the screen hooks are not in place`,
+  and `ready`.
+- The JSON reader, built on its own, 34 cases: `{}garbage`, `{"x":-}`, `{"x":1e+}`,
+  `{"x":"\q"}`, a raw line break in a string, `01`, `1.`, `.5`, `[1,]` and an empty file are
+  refused, with the right line; `2147483648` reads as `2147483647`, `-2147483649` as
+  `-2147483648`, `1.5e1` as `15`, `15e-1` as `1`; escapes and surrogate pairs come out right, a
+  lone surrogate as U+FFFD; the mod's `mod.json` and `hotkeys.json` still read.
+- `file_replace` on its own: it writes a new file and replaces one; on a read-only file it
+  returns 0, the old content stays, and no `.tmp` is left.
+- The manager (a copy with The One Patch, the slow test mod and two broken ones, driven by
+  posted clicks): the broken mods show `mod.json has an error on line 3.` and
+  `mod.json names no DLL ("dll").`, greyed. With `TheOnePatch.ini` read-only, a click on
+  **Wider view** shows the save error under the mod list, the switch stays on and the file is
+  unchanged. Closed 1 s after **Play** with the slow mod ticked, the window went at once, the
+  manager quit 28 s later when the start timed out, and no stand-in was left; the manager before
+  the fix quit at once and left the stand-in suspended.
+- In game, with every option on, the log still has every site patched and the game plays as
+  before (to be checked in play).
+
 ## Hor+ with the stretched HUD and no key letters (The One Patch)
 
 **Status: In progress;** released in The One Patch 0.11.1 (2026-12-05), not checked in game

@@ -78,3 +78,9 @@ GetPrivateProfileSectionW@16
 GetPrivateProfileSectionNamesW@12
 CompareFileTime@8
 GetACP@0
+; Writing a file whole (file_replace, op_replace_file) and freeing a mod's path in the game.
+DeleteFileW@4
+FlushFileBuffers@4
+MoveFileExW@12
+VirtualFreeEx@16
+SetLastError@4

@@ -128,11 +128,9 @@ static void read_live(void)
     if (!op_config.live_health_bars || (int)(now - next_read) < 0)
         return;
     next_read = now + 1000;
-    char ini[MAX_PATH];
-    op_mod_file(ini, "TheOnePatch.ini");
-    op_config.hero_glow = GetPrivateProfileIntA("Heroes", "Glow", op_config.hero_glow, ini);
-    glow_size = GetPrivateProfileIntA("Debug", "HeroGlowSize", GLOW_SIZE, ini);
-    glow_alpha = GetPrivateProfileIntA("Debug", "HeroGlowAlpha", GLOW_ALPHA, ini);
+    op_config.hero_glow = op_ini_int("Heroes", "Glow", op_config.hero_glow);
+    glow_size = op_ini_int("Debug", "HeroGlowSize", GLOW_SIZE);
+    glow_alpha = op_ini_int("Debug", "HeroGlowAlpha", GLOW_ALPHA);
 }
 
 /* One hero's patch of ground, centered on x, y, radius r: GRID x GRID cells, each two triangles,

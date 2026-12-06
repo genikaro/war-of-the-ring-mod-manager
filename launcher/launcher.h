@@ -31,7 +31,7 @@ enum {
     T_CHANGE, T_FIND_GAME, T_LOOKING, T_NOT_FOUND, T_NOT_FOUND_HINT,
     T_VERSION_KNOWN, T_VERSION_UNKNOWN,
     T_PLAY, T_STARTING, T_OPEN_MODS, T_OPEN_LOG,
-    T_NO_MODS, T_DLL_MISSING, T_MADE_FOR,
+    T_NO_MODS, T_DLL_MISSING, T_MOD_UNREADABLE, T_MOD_BAD_JSON, T_MOD_NO_DLL, T_MADE_FOR,
     T_GAME_PAGE, T_SECTION_FOLDER, T_SECTION_STARTS, T_STARTS_NONE, T_GAME_HINT,
     T_MOD_VERSION, T_MOD_GAME, T_USE_MOD, T_SECTION_SETTINGS, T_SECTION_FEATURES,
     T_OPEN_MOD_FOLDER,
@@ -39,6 +39,7 @@ enum {
     T_DROP_TIP, T_PICK_TITLE, T_PICKED_NO_GAME, T_PICKED_NO_DATA,
     T_SAVE, T_DEFAULTS, T_DESKTOP_RES, T_RES_VALUE,
     T_NEED_GAME, T_RUNNING, T_ERR_NO_GAME, T_ERR_START, T_ERR_PREPARE, T_ERR_MOD,
+    T_ERR_MOD_TIMEOUT, T_ERR_SAVE,
     T_CHANGE_KEYS, T_HK_TITLE, T_HK_HELP, T_HK_SEARCH, T_HK_SHEET, T_HK_NONE, T_HK_PRESS,
     T_HK_TAKEN, T_HK_SWAP, T_HK_TAKE, T_HK_KEEP, T_HK_CLASH, T_HK_FROM_PROFILE, T_HK_FROM_GAME,
     T_HK_NO_DATA, T_HK_NO_MATCH, T_HK_PRESET_DONE, T_HK_RESET_KEY, T_HK_CLEAR_KEY,
@@ -65,6 +66,8 @@ void path_trim(WCHAR *path);                                       /* drops a tr
 int path_is_dir(const WCHAR *path);
 int path_is_file(const WCHAR *path);
 int read_file(const WCHAR *path, char *buffer, int cap);           /* bytes read, or -1 */
+/* Writes path whole or not at all: through path.tmp beside it, moved over path once complete. */
+int file_replace(const WCHAR *path, const void *data, int size);
 void utf8_to_wide(const char *text, WCHAR *out, int cap);
 
 /* ---- JSON, enough for mod.json (json.c) ------------------------------------------------- */
@@ -74,13 +77,15 @@ enum { JSON_NULL, JSON_BOOL, JSON_NUMBER, JSON_STRING, JSON_ARRAY, JSON_OBJECT }
 typedef struct Json Json;
 struct Json {
     int type;
-    int number;                 /* JSON_BOOL, JSON_NUMBER (integer part) */
+    int number;                 /* JSON_BOOL; JSON_NUMBER as an int (see json.c) */
     const char *string;         /* JSON_STRING, UTF-8 */
     const char *key;            /* set on members of an object */
     Json *child, *next;         /* JSON_ARRAY, JSON_OBJECT: first element; then the next one */
 };
 
-Json *json_parse(const char *text, int length);    /* NULL when it is not valid JSON */
+/* NULL when it is not valid JSON (RFC 8259); *error_line, which may be NULL, is then the line
+ * where reading stopped. */
+Json *json_parse(const char *text, int length, int *error_line);
 Json *json_get(const Json *object, const char *key);
 int json_int(const Json *value, int fallback);
 int json_wstr(const Json *value, WCHAR *out, int cap);
@@ -105,17 +110,21 @@ typedef struct {
     WCHAR title[LANGS][80], text[LANGS][320];
 } ModFeature;
 
+/* Why a mod cannot be used; MOD_FINE when it can. */
+enum { MOD_FINE, MOD_DLL_MISSING, MOD_UNREADABLE, MOD_BAD_JSON, MOD_NO_DLL };
+
 typedef struct {
     WCHAR id[64], dir[MAX_PATH], dll[MAX_PATH], dll_name[64], ini[MAX_PATH], log[MAX_PATH];
     WCHAR name[LANGS][96], description[LANGS][400], version[24], game_version[24];
-    int dll_missing, enabled, option_count, feature_count;
+    int problem, problem_line;      /* MOD_*; for MOD_BAD_JSON, the line of mod.json */
+    int enabled, option_count, feature_count;
     ModOption options[MAX_OPTIONS];
     ModFeature features[MAX_FEATURES];
 } Mod;
 
 int mods_scan(const WCHAR *mods_dir, Mod *mods, int max);
 void option_read(const Mod *mod, const ModOption *option, int *a, int *b);
-void option_write(const Mod *mod, const ModOption *option, int a, int b);
+int option_write(const Mod *mod, const ModOption *option, int a, int b);  /* 0 when the .ini was not written */
 int option_choice(const ModOption *option, int value);     /* the entry with this value, or -1 */
 
 /* ---- Hotkeys: the key editor's data (hotkeys.c) ---------------------------------------- */
@@ -233,6 +242,7 @@ typedef struct {
     int status_kind;
     WCHAR status_log[MAX_PATH];
     int launching;
+    int close_after_launch;         /* closed during a launch: quit once it is over */
 
     Item items[MAX_ITEMS];
     int item_count;

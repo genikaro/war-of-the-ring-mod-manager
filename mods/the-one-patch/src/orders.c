@@ -252,8 +252,9 @@ __asm__(
 
 static int calls(DWORD site, DWORD target)
 {
-    const BYTE *code = (const BYTE *)site;
-    return code[0] == 0xE8 && *(const DWORD *)(code + 1) == target - (site + 5);
+    BYTE call[5] = {0xE8};
+    *(DWORD *)(call + 1) = target - (site + 5);
+    return op_code_is(site, call, 5);
 }
 
 void op_orders_install(void)

@@ -487,8 +487,14 @@ static RECT link_rect(int left, int top, const WCHAR *label)
 static void mod_warning(const Mod *mod, WCHAR *out)
 {
     out[0] = 0;
-    if (mod->dll_missing)
+    if (mod->problem == MOD_DLL_MISSING)
         wsprintfW(out, T(T_DLL_MISSING), mod->dll_name);
+    else if (mod->problem == MOD_UNREADABLE)
+        str_copy(out, T(T_MOD_UNREADABLE), 240);
+    else if (mod->problem == MOD_BAD_JSON)
+        wsprintfW(out, T(T_MOD_BAD_JSON), mod->problem_line);
+    else if (mod->problem == MOD_NO_DLL)
+        str_copy(out, T(T_MOD_NO_DLL), 240);
     else if (app.game_ok && app.game_version[0] && mod->game_version[0] &&
              !str_same_i(mod->game_version, app.game_version))
         wsprintfW(out, T(T_MADE_FOR), mod->game_version);
@@ -760,7 +766,7 @@ static void layout_sidebar(int focusable)
     for (int i = 0; i < app.mod_count; i++) {
         int top = LIST_TOP + i * NAV_ROW - app.scroll;
         add(ID_MOD, i, clip(L(18, top, 58, top + NAV_ROW), app.mod_list),
-            focusable | (app.mods[i].dll_missing ? ITEM_DISABLED : 0));
+            focusable | (app.mods[i].problem ? ITEM_DISABLED : 0));
         add(ID_MOD_PAGE, i, clip(L(58, top, SB - 8, top + NAV_ROW), app.mod_list), focusable);
     }
     int below = LIST_TOP + (app.mod_count ? app.mod_count * NAV_ROW : 48);
@@ -777,7 +783,7 @@ static void layout_play(int focusable)
 static void layout_mod_page(int focusable)
 {
     const Mod *mod = &app.mods[app.page];
-    add(ID_MOD_ENABLE, 0, L(PX1 - 200, 48, PX1, 76), focusable | (mod->dll_missing ? ITEM_DISABLED : 0));
+    add(ID_MOD_ENABLE, 0, L(PX1 - 200, 48, PX1, 76), focusable | (mod->problem ? ITEM_DISABLED : 0));
 
     page_measure(mod);
     app.page_view = L(PX0 - 8, PAGE_TOP, PX1 + 20, PAGE_BOTTOM);
@@ -1027,7 +1033,7 @@ static void paint_sidebar(HDC dc)
         if (top + NAV_ROW < LIST_TOP || top > LIST_BOTTOM)
             continue;
         const Item *tick = item(ID_MOD, i), *open = item(ID_MOD_PAGE, i);
-        int disabled = mod->dll_missing, hot = hot_on(ID_MOD, ID_MOD_PAGE, i);
+        int disabled = mod->problem, hot = hot_on(ID_MOD, ID_MOD_PAGE, i);
         RECT row = L(18, top, SB - 8, top + NAV_ROW);
         nav_row(dc, row, app.page == i, hot || (state(open) & ST_PRESSED));
         checkbox(dc, L(28, top + 14, 48, top + 34), mod->enabled, hot && app.hover_id == ID_MOD, disabled);
@@ -1114,7 +1120,7 @@ static void paint_game_page(HDC dc)
     int y = 300, any = 0;
     for (int m = 0; m < app.mod_count && y < 500; m++) {
         const Mod *mod = &app.mods[m];
-        if (!mod->enabled || mod->dll_missing)
+        if (!mod->enabled || mod->problem)
             continue;
         diamond(dc, S(PX0 + 5), S(y + 11), S(4), C_GOLD_MID);
         RECT name = L(PX0 + 22, y, PX1, y + 22);
@@ -1202,10 +1208,10 @@ static void paint_mod_page(HDC dc)
     page_header(dc, LOCAL(mod->name), PX1 - 210, line, warning);
 
     const Item *use = item(ID_MOD_ENABLE, 0);
-    int s = state(use), on = mod->enabled && !mod->dll_missing;
+    int s = state(use), on = mod->enabled && !mod->problem;
     RECT sw = L(PX1 - 44, 51, PX1, 73);
     text(dc, f_small, on ? C_CREAM : C_DIM, T(T_USE_MOD), L(PX1 - 200, 48, PX1 - 56, 76), DT_RIGHT | DT_VCENTER | DT_SINGLELINE);
-    toggle_switch(dc, sw, mod->enabled, s & ST_HOVER, mod->dll_missing);
+    toggle_switch(dc, sw, mod->enabled, s & ST_HOVER, mod->problem);
     focus_ring(dc, use->rect, s);
 
     RECT v = app.page_view;

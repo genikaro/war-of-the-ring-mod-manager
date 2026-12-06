@@ -107,6 +107,25 @@ int read_file(const WCHAR *path, char *buffer, int cap)
     return (int)got;
 }
 
+int file_replace(const WCHAR *path, const void *data, int size)
+{
+    WCHAR temp[MAX_PATH];
+    if (lstrlenW(path) + 4 >= MAX_PATH)
+        return 0;
+    str_copy(temp, path, MAX_PATH);
+    str_append(temp, L".tmp", MAX_PATH);
+    HANDLE file = CreateFileW(temp, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
+    if (file == INVALID_HANDLE_VALUE)
+        return 0;
+    DWORD written = 0;
+    int ok = WriteFile(file, data, size, &written, NULL) && written == (DWORD)size && FlushFileBuffers(file);
+    CloseHandle(file);
+    ok = ok && MoveFileExW(temp, path, MOVEFILE_REPLACE_EXISTING | MOVEFILE_WRITE_THROUGH);
+    if (!ok)
+        DeleteFileW(temp);
+    return ok;
+}
+
 void utf8_to_wide(const char *text, WCHAR *out, int cap)
 {
     if (!MultiByteToWideChar(CP_UTF8, 0, text, -1, out, cap))

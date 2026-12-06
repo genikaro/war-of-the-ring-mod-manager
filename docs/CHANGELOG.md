@@ -6,6 +6,28 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+### Changed
+
+- A mod whose `mod.json` cannot be read, is not valid JSON or names no DLL is now listed, with
+  the reason (for an error, its line), instead of missing from the list without a word. It
+  cannot be ticked. `mod.json` is read strictly as JSON.
+
+### Fixed
+
+- Closing the mod manager while the game was starting left `Rings.exe` stuck in the background,
+  and **Play** then said that the game was already running. The window now closes at once and
+  the manager quits when the start is over.
+- A mod that took more than 30 seconds to load counted as loaded, and the game was started
+  while it was still loading. The start now stops with a message naming the mod, and the game
+  is closed. `loader.exe` says the same.
+- A start that failed in its last steps could be reported as a success while the game never
+  got going; each step is now checked, and a failed start always closes the game it began.
+- A setting that could not be saved (a mod's option, a ticked mod, the language or the game
+  folder), as in a read-only folder, looked saved. The manager now says so, and the option shows
+  what the file still holds.
+- Saving the keys emptied `Hotkeys.ini` first, so a save that failed half-way lost every key.
+  The old file now stays as it was until the new one is complete.
+
 ## [0.5.0] - 2026-12-04
 
 ### Added

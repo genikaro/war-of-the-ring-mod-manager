@@ -36,9 +36,22 @@ typedef struct {
 extern OpConfig op_config;
 
 void op_log(const char *format, ...);
-/* dst = the DLL's folder \ name. */
-void op_mod_file(char *dst, const char *name);
+/* dst (MAX_PATH) = the DLL's folder \ name. */
+void op_mod_file(WCHAR *dst, const WCHAR *name);
+/* [section] key from the DLL's .ini (TheOnePatch.ini), or fallback; section and key are ASCII. */
+int op_ini_int(const char *section, const char *key, int fallback);
+/* Writes path whole or not at all: through path.tmp beside it, moved over path once complete.
+ * 0 with GetLastError() set when it was not written; path is then as it was. */
+int op_replace_file(const WCHAR *path, const void *data, int size);
 
+/* The len bytes at addr can be read: committed memory, neither no-access nor a guard page. In a
+ * Rings.exe other than the one the patch was made for, an address may hold nothing at all, so
+ * anything read from the game while installing is checked with this first. */
+int op_readable(DWORD addr, int len);
+/* The len bytes at addr can be read and are expect. Use it for any check of the game's code. */
+int op_code_is(DWORD addr, const void *expect, int len);
+/* Each patch helper checks the code first, and leaves a site that is not the expected code, or
+ * cannot be made writable, as it is: it says so in the log and returns 0. */
 /* Overwrites len bytes at addr after checking that expect (len bytes) is what is there now. */
 int op_patch_bytes(DWORD addr, const void *expect, const void *bytes, int len, const char *what);
 /* Retargets the 5-byte call at site, which must currently call expected_target. */
@@ -75,6 +88,9 @@ void op_debug_views_install(void);
 int op_is_hero(const BYTE *type);
 /* A player's color (D3DCOLOR), 0 when there is no such player. */
 int op_player_color(int player, DWORD *color);
+/* The screen opening and freeing hooks are both in place (op_interface_install). Without them
+ * no screen is known: op_live_screen gives NULL, and the 3D view does not widen. */
+int op_screens_tracked(void);
 /* A screen's instance by Screens table index, while it exists. */
 BYTE *op_live_screen(int screen);
 /* Goes up each time the screen opens or is freed: its widgets are then new or gone, even when a

@@ -1,7 +1,9 @@
 /*
- * A small JSON reader for mod.json: objects, arrays, strings (with \u escapes), integers
- * (fractions and exponents are read past), true, false and null. Values live in a static
- * arena that each json_parse starts over.
+ * A small JSON reader for mod.json and hotkeys.json. It takes JSON as RFC 8259 has it, and
+ * nothing else: objects, arrays, strings (no raw control characters; only JSON's escapes), true,
+ * false, null and numbers. A number is kept as an int: its fraction dropped, an exponent
+ * applied, and clamped to the int range. Values live in a static arena that each json_parse
+ * starts over.
  */
 #include "launcher.h"
 
@@ -70,8 +72,14 @@ static char *put_utf8(char *o, unsigned cp)
 static const char *parse_string(Parser *s)
 {
     const char *q = ++s->p;
-    while (q < s->end && *q != '"')
+    while (q < s->end && *q != '"') {
+        if ((unsigned char)*q < 0x20) {     /* a raw control character, such as a line break */
+            s->p = q;
+            s->failed = 1;
+            return NULL;
+        }
         q += (*q == '\\' && q + 1 < s->end) ? 2 : 1;
+    }
     if (q >= s->end) {
         s->failed = 1;
         return NULL;
@@ -89,6 +97,7 @@ static const char *parse_string(Parser *s)
         }
         c = *s->p++;
         switch (c) {
+        case '"': case '\\': case '/': *o++ = c; break;
         case 'n': *o++ = '\n'; break;
         case 't': *o++ = '\t'; break;
         case 'r': *o++ = '\r'; break;
@@ -108,10 +117,15 @@ static const char *parse_string(Parser *s)
                     s->p += 6;
                 }
             }
+            if (cp >= 0xD800 && cp < 0xE000)
+                cp = 0xFFFD;                /* half a surrogate pair: no character of its own */
             o = put_utf8(o, (unsigned)cp);
             break;
         }
-        default: *o++ = c; break;   /* \" \\ \/ */
+        default:                            /* not an escape JSON has */
+            s->p -= 2;
+            s->failed = 1;
+            return NULL;
         }
     }
     *o = 0;
@@ -127,6 +141,63 @@ static int literal(Parser *s, const char *word)
     if (word[i])
         return 0;
     s->p += i;
+    return 1;
+}
+
+/* A number by JSON's grammar, -?(0|[1-9][0-9]*)(.[0-9]+)?([eE][+-]?[0-9]+)?, as an int: the
+ * fraction dropped, the exponent applied, clamped to the int range. 0 when it is not one. */
+static int parse_number(Parser *s, int *out)
+{
+    const char *p = s->p, *end = s->end;
+    int negative = *p == '-';
+    if (negative)
+        p++;
+    const char *digits = p;
+    if (p >= end || *p < '0' || *p > '9')
+        return 0;
+    if (*p == '0')
+        p++;                                /* no other digit may follow a leading 0 */
+    else
+        while (p < end && *p >= '0' && *p <= '9')
+            p++;
+    int int_len = (int)(p - digits), frac_len = 0, exponent = 0;
+    const char *fraction = p;
+    if (p < end && *p == '.') {
+        fraction = ++p;
+        while (p < end && *p >= '0' && *p <= '9')
+            p++;
+        frac_len = (int)(p - fraction);
+        if (!frac_len)
+            return 0;
+    }
+    if (p < end && (*p == 'e' || *p == 'E')) {
+        p++;
+        int exp_negative = 0;
+        if (p < end && (*p == '+' || *p == '-'))
+            exp_negative = *p++ == '-';
+        if (p >= end || *p < '0' || *p > '9')
+            return 0;
+        for (; p < end && *p >= '0' && *p <= '9'; p++)
+            if (exponent < 10000)
+                exponent = exponent * 10 + (*p - '0');
+        if (exp_negative)
+            exponent = -exponent;
+    }
+    s->p = p;
+    /* The integer part is the first int_len + exponent of the digits, the fraction's after the
+     * integer's, with zeros past their end. */
+    unsigned limit = negative ? 0x80000000u : 0x7FFFFFFFu, value = 0;
+    for (int i = 0; i < int_len + exponent; i++) {
+        unsigned digit = i < int_len ? (unsigned)(digits[i] - '0')
+                         : i - int_len < frac_len ? (unsigned)(fraction[i - int_len] - '0')
+                                                  : 0;
+        if (value > (limit - digit) / 10) {
+            value = limit;
+            break;
+        }
+        value = value * 10 + digit;
+    }
+    *out = negative ? (int)(0u - value) : (int)value;
     return 1;
 }
 
@@ -203,23 +274,15 @@ static Json *parse_value(Parser *s, int depth)
     if (literal(s, "null"))
         return value;
     if (c == '-' || (c >= '0' && c <= '9')) {
-        int negative = c == '-', number = 0;
-        if (negative)
-            s->p++;
-        while (s->p < s->end && *s->p >= '0' && *s->p <= '9')
-            number = number * 10 + (*s->p++ - '0');
-        while (s->p < s->end && (*s->p == '.' || *s->p == 'e' || *s->p == 'E' || *s->p == '+' ||
-                                 *s->p == '-' || (*s->p >= '0' && *s->p <= '9')))
-            s->p++;
         value->type = JSON_NUMBER;
-        value->number = negative ? -number : number;
-        return value;
+        if (parse_number(s, &value->number))
+            return value;
     }
     s->failed = 1;
     return NULL;
 }
 
-Json *json_parse(const char *text, int length)
+Json *json_parse(const char *text, int length, int *error_line)
 {
     arena_used = 0;
     if (length >= 3 && (unsigned char)text[0] == 0xEF && (unsigned char)text[1] == 0xBB &&
@@ -229,6 +292,16 @@ Json *json_parse(const char *text, int length)
     }
     Parser s = {text, text + length, 0};
     Json *root = parse_value(&s, 0);
+    if (!s.failed) {
+        skip_space(&s);
+        if (s.p < s.end)
+            s.failed = 1;                   /* something after the value */
+    }
+    if (s.failed && error_line) {
+        *error_line = 1;
+        for (const char *c = text; c < s.p && c < s.end; c++)
+            *error_line += *c == '\n';
+    }
     return s.failed ? NULL : root;
 }
 

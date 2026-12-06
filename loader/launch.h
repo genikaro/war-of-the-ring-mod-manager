@@ -7,6 +7,7 @@
 #include <windows.h>
 
 #define WOTR_MAX_MODS 16
+#define WOTR_LOAD_TIMEOUT 30000   /* ms a mod DLL may take to load */
 
 typedef enum {
     WOTR_OK,
@@ -15,7 +16,8 @@ typedef enum {
     WOTR_MOD_MISSING,       /* a mod DLL does not exist (mod) */
     WOTR_START_FAILED,      /* Windows could not start Rings.exe (code) */
     WOTR_PREPARE_FAILED,    /* reading the header, parking or injecting failed (code) */
-    WOTR_MOD_FAILED         /* LoadLibraryW returned NULL in the game (mod) */
+    WOTR_MOD_FAILED,        /* LoadLibraryW returned NULL in the game (mod) */
+    WOTR_MOD_TIMEOUT        /* the mod DLL did not finish loading in WOTR_LOAD_TIMEOUT (mod) */
 } WotrResult;
 
 typedef struct {

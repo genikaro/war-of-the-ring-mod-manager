@@ -326,12 +326,10 @@ static void flames_install(void)
     BYTE speed[6] = {0xD8, 0x0D}, smooth[6] = {0xD8, 0x0D};
     *(DWORD *)(speed + 2) = (DWORD)&op_flames_speed;
     *(DWORD *)(smooth + 2) = (DWORD)&op_flames_smooth;
-    const BYTE *now = (const BYTE *)FLAMES_SMOOTH_SITE;
-    for (int i = 0; i < (int)sizeof smooth_code; i++)
-        if (now[i] != smooth_code[i]) {
-            op_log("loading: flames skipped, the loading screen's code is not the expected one");
-            return;
-        }
+    if (!op_code_is(FLAMES_SMOOTH_SITE, smooth_code, sizeof smooth_code)) {
+        op_log("loading: flames skipped, the loading screen's code is not the expected one");
+        return;
+    }
     /* Both or neither: the speed alone, with the slow smoothing, would hardly help. */
     if (!op_patch_bytes(FLAMES_SPEED_SITE, speed_code, speed, sizeof speed, "loading screen flames speed"))
         return;
@@ -357,24 +355,12 @@ void op_loading_install(void)
     static const BYTE close_code[] = {0x55, 0x8B, 0xEC, 0x51, 0x56, 0x8B, 0xF1};
     static const BYTE archive_open_code[] = {0xE8, 0x9C, 0xE2, 0xFF, 0xFF};
     static const BYTE movie_handle_code[] = {0xE8, 0x0F, 0x0B, 0xF3, 0xFF};
-    const BYTE *code;
     /* All four or none: a read hook without the marks would read archives and movies whole. */
-    code = (const BYTE *)FILE_READ;
-    for (int i = 0; i < (int)sizeof read_code; i++)
-        if (code[i] != read_code[i])
-            goto mismatch;
-    code = (const BYTE *)FILE_CLOSE;
-    for (int i = 0; i < (int)sizeof close_code; i++)
-        if (code[i] != close_code[i])
-            goto mismatch;
-    code = (const BYTE *)ARCHIVE_OPEN_SITE;
-    for (int i = 0; i < (int)sizeof archive_open_code; i++)
-        if (code[i] != archive_open_code[i])
-            goto mismatch;
-    code = (const BYTE *)MOVIE_HANDLE_SITE;
-    for (int i = 0; i < (int)sizeof movie_handle_code; i++)
-        if (code[i] != movie_handle_code[i])
-            goto mismatch;
+    if (!op_code_is(FILE_READ, read_code, sizeof read_code) ||
+        !op_code_is(FILE_CLOSE, close_code, sizeof close_code) ||
+        !op_code_is(ARCHIVE_OPEN_SITE, archive_open_code, sizeof archive_open_code) ||
+        !op_code_is(MOVIE_HANDLE_SITE, movie_handle_code, sizeof movie_handle_code))
+        goto mismatch;
 
     /* The marks and the clearing first, so the read hook never sees a file without them. */
     op_patch_call(ARCHIVE_OPEN_SITE, DISK_OPEN, op_archive_open_stub, "archive files kept as they are");

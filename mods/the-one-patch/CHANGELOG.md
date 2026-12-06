@@ -4,6 +4,20 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+### Fixed
+
+- In a folder whose name has letters outside the system's code page (Cyrillic on an English
+  Windows, for instance), the patch found neither `TheOnePatch.ini` nor `Hotkeys.ini` and wrote
+  no log: the game ran on the default settings and keys while the mod manager showed the
+  player's own. Any folder works now.
+- Saving the keys in the game's key screen emptied `Hotkeys.ini` first, and a failed save was
+  logged as a success. The old file now stays as it was until the new one is complete, and a
+  failure is logged.
+- On a `Rings.exe` the patch does not know, it could crash the game at start by reading where
+  that build has nothing. It now checks each place before reading it and skips what is not there.
+- **Keys on buttons** no longer runs when only half of what it needs could be hooked (for
+  instance with another mod changing the same code), which could crash the game as 0.11.0 did.
+
 ## [0.11.1] - 2026-12-05
 
 ### Fixed

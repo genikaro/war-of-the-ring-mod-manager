@@ -310,15 +310,13 @@ static void scan_screen(BYTE *screen)
 
 static void read_look(void)
 {
-    char ini[MAX_PATH];
-    op_mod_file(ini, "TheOnePatch.ini");
-    int font = GetPrivateProfileIntA("Debug", "KeyFont", 2, ini);
-    int size = GetPrivateProfileIntA("Debug", "KeySize", 30, ini);
-    int align_h = GetPrivateProfileIntA("Debug", "KeyAlignH", 1, ini);
-    int align_v = GetPrivateProfileIntA("Debug", "KeyAlignV", 1, ini);
-    int margin_x = GetPrivateProfileIntA("Debug", "KeyMarginX", 4, ini);
-    int margin_y = GetPrivateProfileIntA("Debug", "KeyMarginY", 3, ini);
-    look.tune = GetPrivateProfileIntA("Debug", "KeyTune", 0, ini);
+    int font = op_ini_int("Debug", "KeyFont", 2);
+    int size = op_ini_int("Debug", "KeySize", 30);
+    int align_h = op_ini_int("Debug", "KeyAlignH", 1);
+    int align_v = op_ini_int("Debug", "KeyAlignV", 1);
+    int margin_x = op_ini_int("Debug", "KeyMarginX", 4);
+    int margin_y = op_ini_int("Debug", "KeyMarginY", 3);
+    look.tune = op_ini_int("Debug", "KeyTune", 0);
     if (font != look.font || size != look.size || align_h != look.align_h || align_v != look.align_v ||
         margin_x != look.margin_x || margin_y != look.margin_y) {
         look.font = font, look.size = size, look.align_h = align_h, look.align_v = align_v;
@@ -727,6 +725,10 @@ void op_key_letters_install(void)
 {
     if (!op_config.keys_on_buttons) {
         op_log("key letters: not shown ([Interface] KeysOnButtons=0)");
+        return;
+    }
+    if (!op_screens_tracked()) {
+        op_log("key letters: not shown, the screen hooks are not in place");
         return;
     }
     int patched = op_patch_call(FRAME_SITE, FRAME_FN, op_frame_stub, "key letters frame");

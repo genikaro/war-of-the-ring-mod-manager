@@ -71,7 +71,7 @@ static int load_json(const WCHAR *path)
 {
     static char group_ids[MAX_HK_GROUPS][32];
     int length = read_file(path, file_text, sizeof file_text);
-    Json *root = length > 0 ? json_parse(file_text, length) : NULL;
+    Json *root = length > 0 ? json_parse(file_text, length, NULL) : NULL;
     if (!root || root->type != JSON_OBJECT)
         return 0;
 
@@ -280,13 +280,7 @@ static int write_keys(const WCHAR *path, const char *first_line)
         dik_format(h->code, h->mods, 0, key, sizeof key);
         n += wsprintfA(text + n, "%s=%s\r\n", h->name, key);
     }
-    HANDLE file = CreateFileW(path, GENERIC_WRITE, 0, NULL, CREATE_ALWAYS, FILE_ATTRIBUTE_NORMAL, NULL);
-    if (file == INVALID_HANDLE_VALUE)
-        return 0;
-    DWORD written;
-    int ok = WriteFile(file, text, n, &written, NULL) && written == (DWORD)n;
-    CloseHandle(file);
-    return ok;
+    return file_replace(path, text, n);      /* the old file stays whole if this fails */
 }
 
 int hk_save(void)

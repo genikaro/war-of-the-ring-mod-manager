@@ -125,16 +125,21 @@ Anyone can make a mod for the mod manager, and mods that want to ship with it ar
 **What a mod is.** A 32-bit Windows DLL that the mod manager loads into `Rings.exe` before any
 of the game's own code runs (`loader/launch.c`). From its `DllMain` it changes the game in
 memory: it patches code, hooks calls, and reads its settings from its `.ini`. A mod never
-writes into the game's folder. Before changing a site, it should check that the bytes there are
-the ones `Rings.exe` 1.01.0011 has, and leave the site alone, with a line in its log, when they
-are not; The One Patch does this with `op_patch_bytes` in
-[`src/main.c`](mods/the-one-patch/src/main.c). Its [README](mods/the-one-patch/README.md) also
-lists the game addresses it uses, which can save some reverse engineering.
+writes into the game's folder. Before changing a site, it should check that the bytes there can
+be read and are the ones `Rings.exe` 1.01.0011 has, and leave the site alone, with a line in its
+log, when they are not: on another build an address may hold nothing at all. Sites that only
+work together should be checked first and changed together, or not at all. The One Patch does
+this with `op_code_is` and `op_patch_bytes` in [`src/main.c`](mods/the-one-patch/src/main.c).
+`DllMain` has 30 seconds: a mod still loading after that stops the start, and the game is
+closed. Its [README](mods/the-one-patch/README.md) also lists the game addresses it uses, which
+can save some reverse engineering.
 
 **What the mod manager reads.** A folder under `mods\` next to `ModManager.exe` with a
 `mod.json`, the DLL and its settings `.ini`. The mod manager lists the mod with a tick box,
 builds its page and settings from `mod.json`, and loads the DLL when the mod is ticked. It
-handles up to 16 mods.
+handles up to 16 mods. `mod.json` must be valid JSON (numbers are read as whole numbers): a
+folder whose `mod.json` cannot be read, has an error (the list gives its line) or names no `dll`
+is listed with the reason, and cannot be ticked.
 
 ### mod.json
 

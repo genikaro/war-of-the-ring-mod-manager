@@ -272,6 +272,9 @@ static void set_hud_scale(int percent)
     if (percent > 100)
         percent = 100;
     hud_scale = (float)percent / 100.0f;
+    /* The game's own values; a Rings.exe without them has none of the tooltip sites either. */
+    if (!op_readable(TOOLTIP_BOTTOM, 4) || !op_readable(TOOLTIP_MIN, 4) || !op_readable(TOOLTIP_MARGIN, 4))
+        return;
     tooltip_bottom = 1.0f + (*(float *)TOOLTIP_BOTTOM - 1.0f) * hud_scale;
     tooltip_min = *(float *)TOOLTIP_MIN * hud_scale;
     tooltip_margin = *(float *)TOOLTIP_MARGIN * hud_scale;
@@ -286,9 +289,7 @@ static void read_live_hud_scale(void)
     if ((int)(now - next_read) < 0)
         return;
     next_read = now + 1000;
-    char ini[MAX_PATH];
-    op_mod_file(ini, "TheOnePatch.ini");
-    int percent = GetPrivateProfileIntA("Interface", "HudScale", op_config.hud_scale, ini);
+    int percent = op_ini_int("Interface", "HudScale", op_config.hud_scale);
     if (percent != op_config.hud_scale) {
         op_config.hud_scale = percent;
         set_hud_scale(percent);
@@ -1051,27 +1052,47 @@ static int patch_float_operand(DWORD addr, BYTE op0, BYTE op1, DWORD from, const
     return op_patch_bytes(addr, expect, code, 6, what);
 }
 
+static int screens_tracked;
+
+int op_screens_tracked(void)
+{
+    return screens_tracked;
+}
+
+/* The screen opening and freeing hooks, both or neither: opening alone would remember screens
+ * that the patch never hears are freed, and the key letters would write to a freed console. So
+ * both sites are checked first, and the freeing is hooked first: alone, it forgets nothing. */
+static int track_screens(void)
+{
+    if (!op_code_is(OPEN_SCREEN, open_screen_code, sizeof open_screen_code) ||
+        !op_code_is(SCREEN_DESTRUCT, screen_destruct_code, sizeof screen_destruct_code)) {
+        op_log("  skipped the screen opening and freeing hooks at %08x, %08x: the code there is not "
+               "the expected one", OPEN_SCREEN, SCREEN_DESTRUCT);
+        return 0;
+    }
+    screens_tracked = op_patch_jump(SCREEN_DESTRUCT, screen_destruct_code, sizeof screen_destruct_code,
+                                    op_screen_destruct_stub, "screen freeing") &&
+                      op_patch_jump(OPEN_SCREEN, open_screen_code, sizeof open_screen_code,
+                                    op_open_screen_stub, "screen opening");
+    if (!screens_tracked)
+        op_log("  screens are not tracked: no key letters on the buttons, no wider view");
+    return screens_tracked;
+}
+
 void op_interface_install(void)
 {
     if (!op_config.interface_4x3) {
         /* The key letters and Hor+ (op_view_widens) still need each screen's instance, and to
          * know when it is freed. */
-        if (op_config.keys_on_buttons || op_config.widen_view) {
-            op_patch_jump(OPEN_SCREEN, open_screen_code, sizeof open_screen_code, op_open_screen_stub,
-                          "screen opening");
-            op_patch_jump(SCREEN_DESTRUCT, screen_destruct_code, sizeof screen_destruct_code,
-                          op_screen_destruct_stub, "screen freeing");
-        }
+        if (op_config.keys_on_buttons || op_config.widen_view)
+            track_screens();
         op_log("interface: stretched to the screen (Keep4x3=0)");
         return;
     }
     int patched = 0, total = 0;
     for (unsigned i = 0; i < sizeof quad_sites / sizeof *quad_sites; i++, total++)
         patched += op_patch_call(quad_sites[i], BUILD_QUAD, op_control_quad_stub, "control placement");
-    patched += op_patch_jump(OPEN_SCREEN, open_screen_code, sizeof open_screen_code, op_open_screen_stub,
-                             "screen opening");
-    patched += op_patch_jump(SCREEN_DESTRUCT, screen_destruct_code, sizeof screen_destruct_code,
-                             op_screen_destruct_stub, "screen freeing");
+    patched += 2 * track_screens();
     patched += op_patch_jump(WIDGET_CONSTRUCT, widget_construct_code, sizeof widget_construct_code,
                              op_widget_construct_stub, "widget creation");
     patched += op_patch_call(WIDGET_TRACK_SITE, WIDGET_TRACK, op_widget_track_stub, "widget position");

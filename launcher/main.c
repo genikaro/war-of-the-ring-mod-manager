@@ -29,8 +29,9 @@ static WotrError launch_error;
 
 /* ---- ModManager.ini ------------------------------------------------------------------------ */
 
-/* Starts the file as UTF-16, so the *ProfileStringW functions keep any path as it is. */
-static void ini_write(const WCHAR *section, const WCHAR *key, const WCHAR *value)
+/* Starts the file as UTF-16, so the *ProfileStringW functions keep any path as it is. 0 when
+ * the value was not written (save_failed says so). */
+static int ini_write(const WCHAR *section, const WCHAR *key, const WCHAR *value)
 {
     if (!path_is_file(app.ini)) {
         HANDLE file = CreateFileW(app.ini, GENERIC_WRITE, 0, NULL, CREATE_NEW, FILE_ATTRIBUTE_NORMAL, NULL);
@@ -41,7 +42,7 @@ static void ini_write(const WCHAR *section, const WCHAR *key, const WCHAR *value
             CloseHandle(file);
         }
     }
-    WritePrivateProfileStringW(section, key, value, app.ini);
+    return WritePrivateProfileStringW(section, key, value, app.ini) != 0;
 }
 
 /* ---- State changes ------------------------------------------------------------------------- */
@@ -57,6 +58,15 @@ static void set_status(int kind, const WCHAR *text)
     str_copy(app.status, text, 400);
     app.status_kind = kind;
     app.status_log[0] = 0;
+}
+
+/* A setting could not be written to file (a read-only folder, such as one under Program Files
+ * for a manager that runs as the user): the change is not kept, and the player is told. */
+static void save_failed(const WCHAR *file)
+{
+    WCHAR text[400];
+    wsprintfW(text, T(T_ERR_SAVE), file);
+    set_status(STATUS_ERROR, text);
 }
 
 static void open_overlay(int overlay)
@@ -87,9 +97,10 @@ static void use_game(const WCHAR *folder)
     app.game_version[0] = 0;
     if (app.game_ok)
         game_identify(folder, app.game_version, 24);
-    ini_write(L"Game", L"Folder", app.game);
     app.status[0] = 0;
     app.status_log[0] = 0;
+    if (!ini_write(L"Game", L"Folder", app.game))
+        save_failed(app.ini);       /* the folder is used now, and asked for again next time */
 }
 
 /* The chooser lists the current folder first, then the others in list. */
@@ -203,6 +214,18 @@ static void list_modes(void)
         }
 }
 
+/* An option of the open page as its .ini has it. */
+static void load_option(int o)
+{
+    const Mod *mod = &app.mods[app.page];
+    option_read(mod, &mod->options[o], &app.value_a[o], &app.value_b[o]);
+    if (mod->options[o].type == OPTION_RESOLUTION) {
+        if (!app.value_a[o] || !app.value_b[o])
+            app.value_a[o] = app.value_b[o] = 0;
+        add_mode(app.value_a[o], app.value_b[o]);
+    }
+}
+
 static void open_page(int m)
 {
     const Mod *mod = &app.mods[m];
@@ -210,27 +233,28 @@ static void open_page(int m)
         app.page_scroll = 0;
     app.page = m;
     list_modes();
-    for (int o = 0; o < mod->option_count; o++) {
-        option_read(mod, &mod->options[o], &app.value_a[o], &app.value_b[o]);
-        if (mod->options[o].type == OPTION_RESOLUTION) {
-            if (!app.value_a[o] || !app.value_b[o])
-                app.value_a[o] = app.value_b[o] = 0;
-            add_mode(app.value_a[o], app.value_b[o]);
-        }
-    }
+    for (int o = 0; o < mod->option_count; o++)
+        load_option(o);
 }
 
-/* Each change is written to the mod's .ini at once. */
+/* Each change is written to the mod's .ini at once. When it cannot be, the option shows what
+ * the file still holds. */
 static void save_option(int o)
 {
     const Mod *mod = &app.mods[app.page];
-    option_write(mod, &mod->options[o], app.value_a[o], app.value_b[o]);
+    if (option_write(mod, &mod->options[o], app.value_a[o], app.value_b[o]))
+        return;
+    load_option(o);
+    save_failed(mod->ini);
 }
 
 static void toggle_mod(int m)
 {
     app.mods[m].enabled = !app.mods[m].enabled;
-    ini_write(L"Mods", app.mods[m].id, app.mods[m].enabled ? L"1" : L"0");
+    if (!ini_write(L"Mods", app.mods[m].id, app.mods[m].enabled ? L"1" : L"0")) {
+        app.mods[m].enabled = !app.mods[m].enabled;
+        save_failed(app.ini);
+    }
 }
 
 static void settings_defaults(void)
@@ -541,7 +565,7 @@ static void play(void)
     }
     launch_count = 0;
     for (int m = 0; m < app.mod_count; m++)
-        if (app.mods[m].enabled && !app.mods[m].dll_missing) {
+        if (app.mods[m].enabled && !app.mods[m].problem) {
             launch_dlls[launch_count] = app.mods[m].dll;
             launch_mods[launch_count++] = m;
         }
@@ -558,7 +582,7 @@ static void play(void)
 static void launch_done(void)
 {
     app.launching = 0;
-    if (launch_error.result == WOTR_OK) {
+    if (launch_error.result == WOTR_OK || app.close_after_launch) {
         DestroyWindow(app.window);
         return;
     }
@@ -573,8 +597,10 @@ static void launch_done(void)
         break;
     case WOTR_MOD_FAILED:
     case WOTR_MOD_MISSING:
+    case WOTR_MOD_TIMEOUT:
         if (mod) {
-            wsprintfW(text, T(T_ERR_MOD), LOCAL(mod->name));
+            wsprintfW(text, T(launch_error.result == WOTR_MOD_TIMEOUT ? T_ERR_MOD_TIMEOUT : T_ERR_MOD),
+                      LOCAL(mod->name));
             break;
         }
         /* fall through */
@@ -583,7 +609,8 @@ static void launch_done(void)
         break;
     }
     set_status(STATUS_ERROR, text);
-    if (mod && launch_error.result == WOTR_MOD_FAILED && path_is_file(mod->log))
+    if (mod && (launch_error.result == WOTR_MOD_FAILED || launch_error.result == WOTR_MOD_TIMEOUT) &&
+        path_is_file(mod->log))
         str_copy(app.status_log, mod->log, MAX_PATH);
 }
 
@@ -607,7 +634,8 @@ static void activate(int id, int param)
     switch (id) {
     case ID_LANG:
         lang = param;
-        ini_write(L"Interface", L"Language", lang ? L"ru" : L"en");
+        if (!ini_write(L"Interface", L"Language", lang ? L"ru" : L"en"))
+            save_failed(app.ini);   /* the language changes for now all the same */
         SetWindowTextW(app.window, T(T_WINDOW_TITLE));
         break;
     case ID_MINIMIZE:
@@ -1069,6 +1097,15 @@ static LRESULT CALLBACK window_proc(HWND window, UINT message, WPARAM wparam, LP
         redraw();
         return 0;
     }
+    case WM_CLOSE:
+        /* The launch thread owns a half-started game until it runs or is closed; quitting now
+         * would leave Rings.exe suspended. The window goes, and launch_done quits. */
+        if (app.launching) {
+            app.close_after_launch = 1;
+            ShowWindow(window, SW_HIDE);
+            return 0;
+        }
+        break;
     case WM_DESTROY:
         PostQuitMessage(0);
         return 0;

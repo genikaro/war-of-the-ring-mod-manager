@@ -15,6 +15,9 @@
  *
  * Every text may be a string or {"en": ..., "ru": ...}.
  *
+ * A folder with a mod.json that cannot be read, is not valid JSON or names no dll is still
+ * listed, with the reason, and cannot be ticked. A folder without a mod.json is not a mod.
+ *
  * A mod's log is its DLL's name with .log, next to the DLL.
  */
 #include "launcher.h"
@@ -105,12 +108,23 @@ static int read_mod(Mod *mod, const WCHAR *mods_dir, const WCHAR *folder)
     WCHAR manifest[MAX_PATH];
     path_join(mod->dir, mods_dir, folder);
     path_join(manifest, mod->dir, L"mod.json");
-    int length = read_file(manifest, json_text, sizeof json_text);
-    Json *root = length > 0 ? json_parse(json_text, length) : NULL;
-    if (!root || root->type != JSON_OBJECT)
+    if (!path_is_file(manifest))
         return 0;
-
     str_copy(mod->id, folder, 64);
+    str_copy(mod->name[0], folder, 96);
+    int length = read_file(manifest, json_text, sizeof json_text);
+    if (length < 0) {
+        mod->problem = MOD_UNREADABLE;
+        return 1;
+    }
+    Json *root = json_parse(json_text, length, &mod->problem_line);
+    if (!root || root->type != JSON_OBJECT) {
+        mod->problem = MOD_BAD_JSON;
+        if (root)
+            mod->problem_line = 1;      /* valid JSON, but not an object */
+        return 1;
+    }
+
     local_text(json_get(root, "name"), mod->name[0], mod->name[1], 96);
     if (!mod->name[0][0])
         str_copy(mod->name[0], folder, 96);
@@ -119,10 +133,13 @@ static int read_mod(Mod *mod, const WCHAR *mods_dir, const WCHAR *folder)
     json_wstr(json_get(json_get(root, "game"), "version"), mod->game_version, 24);
     read_features(mod, json_get(root, "features"));
 
-    if (!json_wstr(json_get(root, "dll"), mod->dll_name, 64))
-        return 0;
+    if (!json_wstr(json_get(root, "dll"), mod->dll_name, 64) || !mod->dll_name[0]) {
+        mod->problem = MOD_NO_DLL;
+        return 1;
+    }
     path_join(mod->dll, mod->dir, mod->dll_name);
-    mod->dll_missing = !path_is_file(mod->dll);
+    if (!path_is_file(mod->dll))
+        mod->problem = MOD_DLL_MISSING;
     str_copy(mod->log, mod->dll, MAX_PATH);
     if (str_ends_with_i(mod->log, L".dll"))
         mod->log[lstrlenW(mod->log) - 4] = 0;
@@ -176,11 +193,11 @@ void option_read(const Mod *mod, const ModOption *option, int *a, int *b)
     }
 }
 
-static void write_int(const WCHAR *section, const WCHAR *key, int value, const WCHAR *ini)
+static int write_int(const WCHAR *section, const WCHAR *key, int value, const WCHAR *ini)
 {
     WCHAR text[16];
     wsprintfW(text, L"%d", value);
-    WritePrivateProfileStringW(section, key, text, ini);
+    return WritePrivateProfileStringW(section, key, text, ini) != 0;
 }
 
 int option_choice(const ModOption *option, int value)
@@ -191,11 +208,11 @@ int option_choice(const ModOption *option, int value)
     return -1;
 }
 
-void option_write(const Mod *mod, const ModOption *option, int a, int b)
+int option_write(const Mod *mod, const ModOption *option, int a, int b)
 {
     if (option->type == OPTION_HOTKEYS)
-        return;
-    write_int(option->section, option->key, a, mod->ini);
-    if (option->type == OPTION_RESOLUTION)
-        write_int(option->section, option->key2, b, mod->ini);
+        return 1;               /* the key editor saves its own file */
+    if (!write_int(option->section, option->key, a, mod->ini))
+        return 0;
+    return option->type != OPTION_RESOLUTION || write_int(option->section, option->key2, b, mod->ini);
 }
