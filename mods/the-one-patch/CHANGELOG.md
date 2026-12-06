@@ -4,6 +4,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+## [0.11.3] - 2026-12-06
+
 ### Changed
 
 - `TheOnePatch.dll` now has its name and version in its file properties, so that antivirus

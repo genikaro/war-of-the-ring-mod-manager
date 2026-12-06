@@ -6,6 +6,8 @@ version is set in `launcher/version.h`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+## [0.5.2] - 2026-12-06
+
 ### Changed
 
 - Antivirus programs should take the mod manager for malware less often (Windows Defender

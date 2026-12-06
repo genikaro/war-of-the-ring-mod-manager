@@ -207,7 +207,7 @@ BOOL WINAPI DllMain(HINSTANCE instance, DWORD reason, LPVOID reserved)
     log_file = CreateFileW(log_path, GENERIC_WRITE, FILE_SHARE_READ, NULL, CREATE_ALWAYS,
                            FILE_ATTRIBUTE_NORMAL, NULL);
 
-    op_log("The One Patch 0.11.2");
+    op_log("The One Patch 0.11.3");
     read_config();
     op_log("config: Width=%d Height=%d WidenView=%d Keep4x3=%d HudScale=%d ShowKeys=%d KeysOnButtons=%d "
            "ResponsiveOrders=%d FastLoading=%d",

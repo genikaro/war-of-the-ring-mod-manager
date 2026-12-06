@@ -6,8 +6,9 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## Fewer false virus alarms (mod manager, The One Patch)
 
-**Status: In progress;** built and checked on 2026-12-06 (the checks below), not released yet.
-Whether Defender's cloud model passes the next release shows only once it is downloaded.
+**Status: In progress;** released in the mod manager 0.5.2 and The One Patch 0.11.3
+(2026-12-06), checked as below. Whether Defender's cloud model passes the release shows only
+once it is downloaded.
 
 **Goal.** Windows Defender blocked the 0.5.1 release zip when it was downloaded from ModDB
 (2026-12-06): `Trojan:Win32/Tecabans.STV!cl`, a verdict of Microsoft's cloud machine learning on
@@ -60,7 +61,7 @@ source, or Azure Artifact Signing): a later step.
   builds the same `launch.c`.
 - Defender (`MpCmdRun -Scan`) finds nothing in the three binaries or in a zip with the new
   contents.
-- The next release, downloaded from ModDB and GitHub, is not blocked.
+- The 0.5.2 release, downloaded from ModDB and GitHub, is not blocked.
 
 ## Fixes from a code review: launching, saving, paths, patch safety (mod manager, The One Patch)
 
