@@ -10,74 +10,21 @@ game runs.
 Unofficial, non-commercial fan project. It contains no game content and needs a legally
 obtained copy of the original game.
 
-## Before and after
+## Contents
 
-The first mod, **[The One Patch](mods/the-one-patch/README.md)**, in the same saved game on a
-1920 × 1080 screen: the original game on the left, with the patch on the right. The game is the
-Russian edition, `Rings.exe` 1.01.0011.
+1. [Mod Manager](#mod-manager)
+2. [Mods](#mods)
+   1. [The One Patch](#the-one-patch)
+3. [Gallery](#gallery)
+4. [For modmakers](#for-modmakers)
+   1. [Making a mod](#making-a-mod)
+   2. [Building](#building)
+   3. [Running](#running)
+   4. [Shipping](#shipping)
+   5. [Layout](#layout)
+5. [License](#license)
 
-| Original game | With The One Patch |
-| --- | --- |
-| ![The base in the original game](docs/screenshots/battle-before.jpg) | ![The same base with The One Patch](docs/screenshots/battle-after.jpg) |
-
-**The battlefield.** Without the patch this copy runs at 1360 × 768 even with 1920 × 1080 set,
-stretched to the screen, and its fixed horizontal view cuts the top and bottom off a wide
-screen. With the patch the game renders at the screen's own resolution, and a wide screen shows
-more of the battlefield to the sides (Hor+). The console keeps its 4:3 shape in the middle of
-the bottom edge, and the hero portrait stays at the right edge.
-
-| Original game | With The One Patch |
-| --- | --- |
-| ![The fortress's panel in the original game](docs/screenshots/keys-before.jpg) | ![The fortress's panel with The One Patch](docs/screenshots/keys-after.jpg) |
-
-**Keys on the buttons and in the tooltips.** Each button shows its key over its icon, and a
-tooltip's title ends with it, here «Работник-человек (F1)», a worker. The keys follow any change
-made in the key editor. The panel and the tooltip keep their proportions instead of being
-stretched a third wider.
-
-| Original game | With The One Patch |
-| --- | --- |
-| ![Health bars in the original game](docs/screenshots/health-bars-before.jpg) | ![Health bars with The One Patch](docs/screenshots/health-bars-after.jpg) |
-
-**Health bars.** The health bars key (`\`) shows every bar. In the original game that is the
-units' only, under their feet; with the patch the buildings' too. The mod's page sets when bars
-show, where and in which color: here above, in the player's color, and as wide as each building.
-
-| Original game | With The One Patch |
-| --- | --- |
-| ![The main menu in the original game](docs/screenshots/menu-before.jpg) | ![The main menu with The One Patch](docs/screenshots/menu-after.jpg) |
-
-**Menus** keep their 4:3 shape in the middle of a wide screen instead of being stretched.
-
-More pairs, with campaign and skirmish scenes, the heroes' frame and glow, the HUD at 75 % and
-the mod manager, are in the [gallery](docs/GALLERY.md).
-
-## What The One Patch does
-
-- **Any resolution**, the desktop's by default, without stretching units and buildings.
-- **A wider view on wide screens** (Hor+), instead of the 4:3 width with less above and below.
-- **Menus and the HUD in their true shape**, centered, with hero portraits and messages at the
-  screen's edges and long labels fitting their buttons.
-- **A smaller HUD** if you like: the console at 90, 80 or 75 % of its size, to see more of the
-  battlefield.
-- **Responsive orders:** in single player, units act on an order within 0.2 s instead of
-  0.4-0.6 s later, as if over a slow connection.
-- **Every key changeable:** all 204 keys the game lets you change, grouped, with search, clash
-  warnings, the **Original** and **Grid** presets in one click, import and export to a file, and
-  a cheat sheet to print.
-- **Keys on buttons and in tooltips**, so the keys are easy to learn.
-- **Health bars your way:** when they show, under or above, by health or in the player's
-  color, fitted to each building.
-- **Faster loading:** a skirmish is ready in about 3 s instead of 5.
-- **Fixes** for bugs of the original game: two crashes (in missions and on quitting), ground
-  missing at the start of a game until the camera moved, and the loading screen's flames
-  burning a row too high.
-
-Most of these can be turned off one by one on the mod's page.
-[Its README](mods/the-one-patch/README.md) explains each change and how it works, and its
-[changelog](mods/the-one-patch/CHANGELOG.md) lists what changed in each version.
-
-## The mod manager
+## Mod Manager
 
 | A mod's page | The key editor |
 | --- | --- |
@@ -106,21 +53,76 @@ anywhere and start `ModManager.exe`; the folder holds the mod manager and its mo
 their settings. The files are not signed, so Windows may say the publisher is unknown:
 **More info**, then **Run anyway**. To build it yourself, see [Building](#building).
 
-## Status
-
-Early, and in active development. The mod manager's versions are in
+**Status.** Early, and in active development. The mod manager's versions are in
 [docs/CHANGELOG.md](docs/CHANGELOG.md), and the plans for coming features in
 [docs/FEATURES.md](docs/FEATURES.md).
 
-| Part | Where it stands |
+## Mods
+
+Each mod is a folder under `mods\` next to `ModManager.exe`, with a tick box in the mod
+manager's list and a page of its own. The mod manager ships with one so far.
+
+### The One Patch
+
+The main patch for the game, from the largest change to the smallest:
+
+- **Wide screens:** any resolution, the desktop's by default, and more of the battlefield to
+  the sides; menus and the HUD keep their shape instead of being stretched.
+- **A faster game:** loading takes much less time (a skirmish is ready in about 3 s instead of
+  5), and in single player orders are carried out within 0.2 s instead of 0.4-0.6 s.
+- **Better hotkeys:** an editor for all 204 keys, with presets, and every button shows its key
+  on the HUD and in its tooltip.
+- **Modern health bars:** under or above, by health or in the player's color, only on the
+  damaged, and as wide as each building.
+- **Heroes easier to spot** (optional): a glow under each hero and a gold frame on its health
+  bar.
+- **A smaller HUD** (optional): the console at 90, 80 or 75 % of its size.
+- **Fixes** of the original game's bugs and crashes.
+- **Quick save and quick load work** (Russian edition only): in the original game they did
+  nothing on a Windows not set to Russian.
+
+Most of these can be turned off one by one on the mod's page.
+[Its README](mods/the-one-patch/README.md) explains each change and how it works, and its
+[changelog](mods/the-one-patch/CHANGELOG.md) lists what changed in each version.
+
+## Gallery
+
+The original game on the left, The One Patch on the right: the same saved game on a
+1920 × 1080 screen, in the Russian edition.
+
+| Original game | With The One Patch |
 | --- | --- |
-| Mod manager window (`launcher/`) | `ModManager.exe`: finds the game folder, tick mods, change their settings, play. English and Russian. |
-| Loader (`loader/`) | Starts `Rings.exe` and loads mod DLLs into it before the game's code runs; also as `loader.exe` on the command line. |
-| [The One Patch](mods/the-one-patch/README.md) | Resolution, view, interface, keys, health bars, responsive orders, faster loading and crash fixes, as above. Its known issues are listed in its README. |
+| ![The base in the original game](docs/screenshots/battle-before.jpg) | ![The same base with The One Patch](docs/screenshots/battle-after.jpg) |
+
+**The battlefield** at the screen's own resolution instead of a stretched 1360 × 768, with more
+to the sides. The console keeps its shape.
+
+| Original game | With The One Patch |
+| --- | --- |
+| ![The fortress's panel in the original game](docs/screenshots/keys-before.jpg) | ![The fortress's panel with The One Patch](docs/screenshots/keys-after.jpg) |
+
+**Keys** on every button and in its tooltip.
+
+| Original game | With The One Patch |
+| --- | --- |
+| ![Health bars in the original game](docs/screenshots/health-bars-before.jpg) | ![Health bars with The One Patch](docs/screenshots/health-bars-after.jpg) |
+
+**Health bars** for buildings too: here above, in the player's color, as wide as each building.
+
+| Original game | With The One Patch |
+| --- | --- |
+| ![The main menu in the original game](docs/screenshots/menu-before.jpg) | ![The main menu with The One Patch](docs/screenshots/menu-after.jpg) |
+
+**The main menu** fills the screen, and its buttons and logo are no longer stretched.
+
+More pairs, from campaign missions and skirmishes, with the heroes' glow, the smaller HUD and
+the mod manager, are in the [full gallery](docs/GALLERY.md).
 
 ## For modmakers
 
 Anyone can make a mod for the mod manager, and mods that want to ship with it are welcome.
+
+### Making a mod
 
 **What a mod is.** A 32-bit Windows DLL that the mod manager loads into `Rings.exe` before any
 of the game's own code runs (`loader/launch.c`). From its `DllMain` it changes the game in
@@ -141,7 +143,7 @@ handles up to 16 mods. `mod.json` must be valid JSON (numbers are read as whole 
 folder whose `mod.json` cannot be read, has an error (the list gives its line) or names no `dll`
 is listed with the reason, and cannot be ticked.
 
-### mod.json
+#### mod.json
 
 | Key | Meaning |
 | --- | --- |
@@ -175,7 +177,38 @@ A small one:
 }
 ```
 
-### Shipping your mod with the mod manager
+### Building
+
+Needs Windows and [MSYS2](https://www.msys2.org/) with the UCRT64 gcc
+(`pacman -S mingw-w64-ucrt-x86_64-gcc`). The game is 32-bit; this 64-bit gcc builds 32-bit
+code with `-m32` because the binaries use no C runtime and their import libraries come from
+`tools/imports`.
+
+```powershell
+./build.ps1
+```
+
+A build keeps the settings in `build\mods\<mod>\<mod>.ini`, so what you set in the mod manager
+survives rebuilding and `run.ps1`; delete that file to get the defaults back.
+
+### Running
+
+`build\ModManager.exe` is the window. For development, to build and start the game with The
+One Patch from the command line:
+
+```powershell
+./run.ps1 -Game "D:\Games\War of the Ring"
+```
+
+or, without building:
+
+```powershell
+build\loader.exe "D:\Games\War of the Ring" build\mods\the-one-patch\TheOnePatch.dll
+```
+
+The game folder is the one with `Rings.exe`.
+
+### Shipping
 
 To have your mod included in the mod manager's build, open a pull request that adds it as
 `mods/<your-mod>/`:
@@ -195,45 +228,14 @@ game. Not ready for a pull request yet, have a question, or need something from 
 (a new kind of setting, say)? [Open an issue](https://github.com/genikaro/war-of-the-ring-mod-manager/issues)
 or reach out to [genikaro](https://github.com/genikaro) on GitHub.
 
-## Building
-
-Needs Windows and [MSYS2](https://www.msys2.org/) with the UCRT64 gcc
-(`pacman -S mingw-w64-ucrt-x86_64-gcc`). The game is 32-bit; this 64-bit gcc builds 32-bit
-code with `-m32` because the binaries use no C runtime and their import libraries come from
-`tools/imports`.
-
-```powershell
-./build.ps1
-```
-
-A build keeps the settings in `build\mods\<mod>\<mod>.ini`, so what you set in the mod manager
-survives rebuilding and `run.ps1`; delete that file to get the defaults back.
-
-## Running
-
-`build\ModManager.exe` is the window. For development, to build and start the game with The
-One Patch from the command line:
-
-```powershell
-./run.ps1 -Game "D:\Games\War of the Ring"
-```
-
-or, without building:
-
-```powershell
-build\loader.exe "D:\Games\War of the Ring" build\mods\the-one-patch\TheOnePatch.dll
-```
-
-The game folder is the one with `Rings.exe`.
-
-## Layout
+### Layout
 
 | Path | Contents |
 | --- | --- |
 | `launcher/` | `ModManager.exe`: the window players use. |
-| `loader/` | `launch.c`, which starts the game with mods, and `loader.exe`, the same from the command line. |
+| `loader/` | `launch.c`, which starts the game with mods and loads their DLLs into it before the game's code runs, and `loader.exe`, the same from the command line. |
 | `mods/<mod>/` | One folder per mod: `mod.json`, its settings `.ini`, `src/`, `README.md`, `CHANGELOG.md`. |
-| `docs/` | The mod manager's [changelog](docs/CHANGELOG.md), the [plans](docs/FEATURES.md) of features before they are built, and the `screenshots/` in this README. |
+| `docs/` | The mod manager's [changelog](docs/CHANGELOG.md), the [plans](docs/FEATURES.md) of features before they are built, the [gallery](docs/GALLERY.md), and the `screenshots/` in this README. |
 | `tools/` | Import definitions for the Windows DLLs the binaries call, a tiny C runtime, DirectInput key names (`dik.h`), `hotkey-names.ps1`, and `draw-icon.ps1`, which draws the mod manager's icon (`launcher/ModManager.ico`). |
 | `build.ps1`, `run.ps1` | Build everything into `build/`; build and start the game with The One Patch. |
 
