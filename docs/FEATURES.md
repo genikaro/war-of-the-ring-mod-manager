@@ -297,7 +297,7 @@ without its 6 floating volcanoes"; the sky is clear). Not yet checked: a skirmis
 back to the menu (see Checks).
 
 **Goal.** On a wide screen the main menu's scene shows the empty space at the sides of its set
-(`docs/screenshots/menu-after.jpg`). Make it fill the screen.
+(the 0.9.0 screenshot in the main README, since removed). Make it fill the screen.
 
 **What was found** (2026-12-04, 1920 × 1080, Russian executable, screenshots from the game's
 own key, and `[Debug] LogViews`, new, which logs every viewport, projection and terrain list
@@ -355,7 +355,7 @@ remake the game makes, with the code that made it):
   (`0x70CF10`; 1920 × 1123), so that middle is 0.5201 screen heights down. Stretched only sideways,
   the band left the 3D volcanoes (dark cones with burning tips, above the middle) hanging in the
   sky above its mountains, as in the original game on a wide screen; in the 4:3 picture (the 0.9.0
-  screenshot, `menu-after.jpg`) they sit inside its mountains. Each band quad's pixel y and height
+  screenshot) they sit inside its mountains. Each band quad's pixel y and height
   are set from its normalized ones: y = (0.5201 + (ny − 0.5201) × grow) × height,
   h = nh × grow × height, so placing it again does not grow it twice.
 - The volcanoes are taken out on a wide screen. `MenuScene.wor` places six "Mini Volcano"
@@ -373,7 +373,8 @@ remake the game makes, with the code that made it):
 
 **Files.** `mods/the-one-patch/src/view.c`, `src/effects.c`, `src/interface.c`,
 `src/debug_views.c` (the logger), `main.c`, `one_patch.h`; the mod's `README.md` and
-`CHANGELOG.md`; `docs/screenshots/menu-after.jpg` to retake.
+`CHANGELOG.md`. The main README's menu screenshots were removed on 2026-12-06 instead of
+retaken.
 
 **Checks.** The main menu at 1920 × 1080 with `Keep4x3=1`: the scene as with `Keep4x3=0`,
 the mountains reaching both edges, no volcanoes in the sky, the menu in the 4:3 area; the log

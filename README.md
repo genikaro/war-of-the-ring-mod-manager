@@ -109,12 +109,6 @@ to the sides. The console keeps its shape.
 
 **Health bars** for buildings too: here above, in the player's color, as wide as each building.
 
-| Original game | With The One Patch |
-| --- | --- |
-| ![The main menu in the original game](docs/screenshots/menu-before.jpg) | ![The main menu with The One Patch](docs/screenshots/menu-after.jpg) |
-
-**The main menu** fills the screen, and its buttons and logo are no longer stretched.
-
 More pairs, from campaign missions and skirmishes, with the heroes' glow, the smaller HUD and
 the mod manager, are in the [full gallery](docs/GALLERY.md).
 
