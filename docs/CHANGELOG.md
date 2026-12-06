@@ -6,6 +6,8 @@ version is set in `launcher/launcher.rc`. Each mod keeps its own changelog, like
 
 ## [Unreleased]
 
+## [0.5.1] - 2026-12-06
+
 ### Changed
 
 - A mod whose `mod.json` cannot be read, is not valid JSON or names no DLL is now listed, with

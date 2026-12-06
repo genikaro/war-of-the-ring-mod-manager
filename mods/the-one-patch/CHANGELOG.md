@@ -4,6 +4,8 @@ Versions match `version` in [mod.json](mod.json). Made for `Rings.exe` 1.01.0011
 
 ## [Unreleased]
 
+## [0.11.2] - 2026-12-06
+
 ### Fixed
 
 - In a folder whose name has letters outside the system's code page (Cyrillic on an English

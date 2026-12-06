@@ -6,8 +6,8 @@ Newest first. A large design may live in its own file, linked from here.
 
 ## Fixes from a code review: launching, saving, paths, patch safety (mod manager, The One Patch)
 
-**Status: In progress;** built and checked outside the game on 2026-12-06 (the checks below),
-not released and not yet played with.
+**Status: In progress;** released in the mod manager 0.5.1 and The One Patch 0.11.2
+(2026-12-06), checked outside the game (the checks below), not yet checked in game.
 
 **Goal.** A review of the code (2026-12-06) found places where a failure was reported as
 success, or left the game or the player's files in a bad state. Each was checked against the
